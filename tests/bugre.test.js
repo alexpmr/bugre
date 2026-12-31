@@ -51,6 +51,12 @@ test('sulco lateral existe dos dois lados e afunda para trás', () => {
   const step = (x, s) => wall(x, .52, s) - wall(x, .43, s);
   for (const s of [1, -1]) { assert.ok(step(-.4, s) > .015, `${s}: ${step(-.4, s)}`); assert.ok(step(-.4, s) > step(.5, s)); }
 });
+test('suporte de bicicleta apoia no para-brisa e no santantônio, sem afundar na capota', () => {
+  const box = (rack, roof) => { const car = new Car(); car.apply({ ...DEFAULTS, rack, roof }); return [new Box3().setFromObject(car.slots.rack.g), new Box3().setFromObject(car.slots.hoop.g)]; };
+  assert.ok(box('sem', 'sem')[0].isEmpty());
+  const [r, hoop] = box('suporte', 'sem'); assert.ok(r.min.y <= hoop.max.y && r.min.y > 1.15 && r.min.x < hoop.min.x + .6 && r.max.x > .33);
+  assert.ok(box('bicicleta', 'completa')[0].max.y > 2);
+});
 test('partes de fibra não são opção', () => { for (const id of ['bumper', 'hoop', 'body']) assert.ok(!FIELDS.some(f => f.id === id)); });
 test('entre-eixos e largura seguem a medição das fotos', () => {
   const car = new Car(); car.apply(DEFAULTS); const s = new Box3().setFromObject(car.slots.body.g);
