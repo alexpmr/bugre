@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { Box3 } from 'three';
+import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, DEFAULTS, FIELDS, PRESETS, sanitize, summary } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
@@ -40,6 +40,16 @@ test('rebaixar desce a carroceria e não as rodas', () => {
 test('largura do pneu muda só o eixo escolhido', () => {
   const car = new Car(), width = i => { const b = new Box3().setFromObject(car.slots.wheels.g.children[i]); return b.max.z - b.min.z; }; car.apply(DEFAULTS); const [f, r] = [width(0), width(2)];
   car.apply({ ...DEFAULTS, tyreR: '255' }); assert.ok(Math.abs(width(0) - f) < 1e-6); assert.ok(Math.abs(width(2) - r - .06) < .002);
+});
+test('capota fecha a traseira e tem janela', () => {
+  const car = new Car(); car.apply({ ...DEFAULTS, roof: 'completa' }); const g = car.slots.roof.g, w = g.children.find(o => o.name === 'Janela traseira');
+  assert.ok(w.geometry.index.count > 300); const b = new Box3().setFromObject(g); assert.ok(b.min.y < .95 && b.min.x < -1.05 && b.max.z > .68);
+});
+test('sulco lateral existe dos dois lados e afunda para trás', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
+  const wall = (x, y, s) => { const h = new Raycaster(new Vector3(x, y, s * 2), new Vector3(0, 0, -s)).intersectObject(car.slots.body.g, true)[0]; return Math.abs(h.point.z); };
+  const step = (x, s) => wall(x, .52, s) - wall(x, .43, s);
+  for (const s of [1, -1]) { assert.ok(step(-.4, s) > .015, `${s}: ${step(-.4, s)}`); assert.ok(step(-.4, s) > step(.5, s)); }
 });
 test('partes de fibra não são opção', () => { for (const id of ['bumper', 'hoop', 'body']) assert.ok(!FIELDS.some(f => f.id === id)); });
 test('entre-eixos e largura seguem a medição das fotos', () => {
