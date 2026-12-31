@@ -1,12 +1,13 @@
 // Monta o carro e troca apenas as peças afetadas por cada mudança.
 import * as THREE from 'three';
+import { compact } from './geom.js';
 import { WHEEL, buildBody, buildHoop, buildTub, buildWindshield } from './body.js';
 import * as P from './parts.js';
 import { dialTexture, leather, pile, plateTexture, speckle, tread, weave } from './textures.js';
 
 const std = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, side: THREE.DoubleSide, ...more });
 const glassy = (color, opacity, more = {}) => new THREE.MeshPhysicalMaterial({ color, opacity, transparent: true, roughness: .06, metalness: 0, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, ...more });
-const paint = () => new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: .12, roughness: .4 });
+const paint = () => new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, clearcoat: 1, clearcoatRoughness: .035, roughness: .45 });
 
 export function materials() {
   const grain = speckle(), hide = leather(), cloth = weave(), fur = pile(), band = tread(), bump = (map, k) => ({ bumpMap: map, bumpScale: k });
@@ -15,7 +16,7 @@ export function materials() {
     paint: paint(), hood: paint(), hoop: std('#1a1c1e', .55), bumper: std('#1a1c1e', .6, 0, bump(grain, .25)), mirrorShell: std('#17191b', .55),
     trim: std('#1a1c1e', .62, 0, bump(hide, 1.2)), rubber: std('#0d0e0f', .7), black: std('#111213', .5), under: std('#0c0d0d', .95), gap: std('#101112', .9),
     chrome: std('#e6e8ea', .12, 1), steelDark: std('#6b6e70', .4, .9), rim: std('#c9ccce', .28, .85), tyre: std('#17181a', .88), whitewall: std('#ece9df', .7),
-    white: std('#f4f4f2', .5), glass: glassy('#a9c0c4', .2), lens: glassy('#ffffff', .22), lensSmoke: glassy('#b9ad86', .3), lensYellow: glassy('#ffc400', .62), smoke: std('#2a2b2a', .3, .5), ringBlack: std('#0c0d0e', .32), vinyl: glassy('#dfe5df', .42, { roughness: .3, clearcoat: .6 }),
+    white: std('#f4f4f2', .5), glass: glassy('#a9c0c4', .2), lens: glassy('#ffffff', .22), lensSmoke: glassy('#d8cfae', .12), lensYellow: glassy('#ffc400', .62), smoke: std('#2a2b2a', .3, .5), ringBlack: std('#0c0d0e', .32), vinyl: glassy('#dfe5df', .42, { roughness: .3, clearcoat: .6 }),
     lampWhite: lamp('#e9edf0', '#ffffff'), lampWarm: lamp('#d9d2b4', '#fff3cf'), lampYellow: lamp('#ffd23c', '#ffc400'), lampFog: lamp('#b9c0bf', '#fff6df'), lampClear: std('#d3d2d0', .2, .35), lampRim: std('#e9eaea', .22, .45), lampRed: lamp('#c5161d', '#ff1a1a'), lampAmber: lamp('#e8821a', '#ff8a00'),
     mirror: std('#cfd8dc', .03, 1), carpet: std('#1b1c1d', .97, 0, bump(fur, 3)), tread: std('#17181a', .9, 0, { ...bump(band, 6), map: band }), seat: std('#26282a', .52, 0, bump(hide, 1.6)), seatSeam: std('#1a1b1c', .6), thread: std('#d8d4c8', .7), panel: std('#eceeed', .4),
     grip: std('#151617', .6, 0, bump(hide, .8)), dialGlass: glassy('#ffffff', .1), red: std('#a3161c', .3), green: std('#1d7a3a', .3), spoke: std('#1c1d1f', .4, .3), horn: std('#8d7a49', .35, .7), knob: std('#1a1b1c', .3), canvas: std('#1c1e20', .92, 0, bump(cloth, 1.4)), canvasSeam: std('#1c1e20', .8), stripe: std('#1f5fa8', .35, 0, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
@@ -35,7 +36,7 @@ const SLOTS = {
 };
 
 export class Car extends THREE.Group {
-  constructor() { super(); this.M = materials(); this.slots = {}; this.lit = false; this.shell = new THREE.Group(); this.add(this.shell); }
+  constructor({ joined = false } = {}) { super(); this.joined = joined; this.M = materials(); this.slots = {}; this.lit = false; this.shell = new THREE.Group(); this.add(this.shell); }
 
   apply(c) {
     this.paintAll(c);
@@ -46,7 +47,7 @@ export class Car extends THREE.Group {
       const key = deps.map(d => c[d]).join('|'), old = this.slots[name];
       if (old && old.key === key) continue;
       if (old) { old.g.removeFromParent(); old.g.traverse(o => o.geometry?.dispose()); }
-      const g = build(this.M, c); g.name = name; (name === 'wheels' ? this : this.shell).add(g); this.slots[name] = { g, key };
+      const g = build(this.M, c); if (this.joined) compact(g); g.name = name; (name === 'wheels' ? this : this.shell).add(g); this.slots[name] = { g, key };
     }
   }
 

@@ -225,11 +225,11 @@ export function buildWindshield(M) {
       R.push(Array.from({ length: 9 }, (_, j) => { const k = j / 8; return [x + .012 + (xb - x - .012) * k, y + (yb - y) * k, s * (z + .004 + (zb - z - .004) * k + .02 * Math.sin(k * Math.PI))]; }));
     }
     g.add(mesh(grid(R, { flip: s < 0 }), M.paint));
-    g.add(mesh(tube(R.map(r => { const p = r[8]; return [p[0] - .008, p[1], p[2] - s * .008]; }), .017), M.trim));
+    g.add(mesh(metric(tube(R.map(r => { const p = r[8]; return [p[0] - .008, p[1], p[2] - s * .008]; }), .017, { radial: 16 }), .09), M.trim));
   }
   const top = (dx, dy) => Array.from({ length: 17 }, (_, i) => { const p = glassPoint(i / 8 - 1, 1); return [p[0] + dx, p[1] + dy, p[2]]; });
   g.add(mesh(grid([top(.012, .006), top(-.005, .024), top(-.04, .026), top(-.07, .012)]), M.paint));
-  g.add(mesh(tube(top(-.066, .002), .018), M.trim));
+  g.add(mesh(metric(tube(top(-.066, .002), .018, { radial: 16 }), .09), M.trim));
   for (let i = 1; i < 10; i++) { const p = glassPoint(i / 5 - 1, 1); g.add(mesh(new THREE.SphereGeometry(.006, 8, 6), M.chrome, p[0] - .022, p[1] + .028, p[2])); }
   // Limpadores e retrovisor interno
   for (const [u, to] of [[-.62, -.1], [.12, .66]]) {
@@ -277,11 +277,13 @@ function rimPath() {
   });
 }
 export function buildTub(M) {
-  const g = group(), prof = [[.022, -.004], [.02, .008], [-.02, .016], [-.05, .012], [-.062, -.006], [-.07, -.05], [-.085, null]];
-  const R = rimPath().map(([x, y, z, nx, nz]) => prof.map(([o, dy]) => [x + nx * o, dy === null ? .28 : y + dy, z + nz * o]));
+  const g = group(), prof = [[.027, -.008], [.026, .006], [.02, .014], [-.02, .021], [-.05, .017], [-.062, .0], [-.07, -.05], [-.085, null]];
+  // Na descida da borda a guarnição sobe mais, para manter a espessura e não deixar a fibra aparecer por cima
+  const low = x => smooth(-.35, -.15, x) * (1 - smooth(.45, .6, x)), path = rimPath(), lift = path.map((p, i) => { const a = path[Math.max(0, i - 2)], b = path[Math.min(path.length - 1, i + 2)]; return Math.min(2.2, Math.hypot(1, (b[1] - a[1]) / (Math.hypot(b[0] - a[0], b[2] - a[2]) || 1))); });
+  const R = path.map(([x, y, z, nx, nz], i) => prof.map(([o, dy]) => [x + nx * o, dy === null ? .28 : y + (dy > 0 ? dy * lift[i] + .008 * (lift[i] - 1) + .007 * low(x) : dy), z + nz * o]));
   g.add(mesh(metric(grid(R), .09), M.trim));
   // Parafusos cromados
-  rimPath().filter((p, i) => i % 11 === 5 && Math.abs(p[2]) > .5 && p[0] < .5).forEach(([x, y, z, nx, nz]) => g.add(mesh(new THREE.SphereGeometry(.007, 16, 10), M.chrome, x - nx * .004, y + .013, z - nz * .004)));
+  R.forEach((r, i) => { const [x, y, z] = r[2]; if (i % 11 === 5 && Math.abs(z) > .5 && x < .5) g.add(mesh(new THREE.SphereGeometry(.007, 16, 10), M.chrome, x, y + .001, z)); });
   const soft = (geo, x, y, z) => mesh(metric(geo, .12), M.carpet, x, y, z);
   g.add(soft(new THREE.BoxGeometry(2.0, .02, 1.34), -.12, .285, 0));
   g.add(soft(new THREE.BoxGeometry(.02, .56, 1.3), .75, .54, 0));

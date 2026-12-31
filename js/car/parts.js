@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { EXH, HEAD, WHEEL, contour, deckY, edge, glassPoint, hoopFront, onCorner, onNose, onTail } from './body.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { curve, grid, group, lathe, mesh, metric, roundPoly, roundPolyPath, smooth, split, stitches, tube } from './geom.js';
+import { curve, grid, group, lathe, mesh, metric, roundPoly, roundPolyPath, smooth, split, stitches, tube, unroll } from './geom.js';
 
 const TAU = Math.PI * 2;
 const soft = (w, h, d, r = .004) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w * .49, h * .49, d * .49)); // caixa de cantos arredondados
@@ -102,7 +102,7 @@ export function headlight(M, style) {
   const g = group(mesh(lathe([[.086, -.06], [.100, -.05], [.103, -.004], [.100, .006], [.086, .012], [.083, 0]]), M.ringBlack), ring(.103, .0022, .001, M.chrome), ring(.0855, .0028, .011, M.chrome));
   const dome = (m, h = .02) => { const d = mesh(lathe([[.088, 0], [.075, h * .5], [.045, h * .85], [0, h]]), m); d.castShadow = false; return d; };
   const bowl = m => mesh(lathe([[.088, 0], [.07, -.025], [.035, -.045], [0, -.05]]), m);
-  if (style === 'led') g.add(bowl(M.smoke), ring(.072, .0062, .004, M.lampWarm), mesh(new THREE.SphereGeometry(.03, 20, 14), M.lampWhite, 0, -.004, -.03), ...[-.04, .04].map(x => mesh(new THREE.BoxGeometry(.022, .03, .01), M.chrome, x, .004, -.018)), dome(M.lensSmoke));
+  if (style === 'led') g.add(bowl(M.smoke), ...around(24, a => { const f = mesh(soft(.0022, .026, .004, .001), M.chrome, ...polar(.054, a), -.0215); f.rotation.set(0, 0, a - Math.PI / 2); return f; }), ring(.074, .0055, .004, M.lampWarm), ring(.031, .0035, -.012, M.chrome), mesh(new THREE.SphereGeometry(.027, 28, 18), M.lampWhite, 0, 0, -.028), ...[-.04, .04].map(x => mesh(new THREE.BoxGeometry(.022, .03, .01), M.chrome, x, .004, -.018)), dome(M.lensSmoke));
   if (style === 'classico' || style === 'grade') {
     g.add(bowl(M.chrome), mesh(new THREE.SphereGeometry(.018, 16, 12), M.lampWhite, 0, 0, -.022), dome(M.lens));
     for (let i = -5; i <= 5; i++) { const x = i * .0135, h = Math.sqrt(.08 ** 2 - x * x); g.add(mesh(new THREE.BoxGeometry(.0012, h * 2, .003), M.lens, x, 0, .012 - x * x * 1.6)); }
@@ -246,9 +246,9 @@ export function seats(M) {
   const shell = (N, at, ribs, zone) => {
     // at(t) devolve centro [x, y], normal para a frente [nx, ny], espessura e meia largura
     const point = (t, u, v, up = 0) => { const [x, y, nx, ny, th, w] = at(t), d = th * v + relief(u, v, t, ribs, zone) * Math.min(1, th / .03) + up; return [x + nx * d, y + ny * d, u * w]; };
-    const rows = Array.from({ length: N + 1 }, (_, i) => Array.from({ length: J }, (_, j) => { const [u, v] = ringAt(j / J * TAU); return point(i / N, u, v); }));
+    const rows = Array.from({ length: N + 1 }, (_, i) => Array.from({ length: J + 1 }, (_, j) => { const [u, v] = ringAt(j / J * TAU - Math.PI / 2); return point(i / N, u, v); }));
     const front = (t, u, up) => point(t, u, Math.max(.001, (1 - Math.abs(u) ** 4) ** .175), up);
-    return [mesh(metric(grid(rows, { closeRow: true }), .075), M.seat), front];
+    return [mesh(unroll(grid(rows), rows, .075), M.seat), front];
   };
   const bw = curve([[0, .185], [.12, .215], [.35, .228], [.6, .205], [.70, .150], [.78, .132], [.92, .13], [.975, .112], [1, .07]]), bt = curve([[0, .03], [.05, .058], [.15, .068], [.7, .054], [.9, .046], [.97, .032], [1, .003]]);
   const back = t => { const l = Math.hypot(.66, .2 + .08 * t); return [-.30 - .2 * t - .04 * t * t, .42 + .66 * t, .66 / l, (.2 + .08 * t) / l, bt(t), bw(t)]; };
@@ -260,9 +260,9 @@ export function seats(M) {
   for (const [on, a, b, zone, ribs] of [[onB, .05, .95, [.13, .66], 7], [onS, .06, .94, [.10, .86], 6]]) {
     for (const k of [1, -1]) {
       s.add(mesh(tube(line(on, k * SEAM, .0022, a, b), .0028, { radial: 7 }), M.seatSeam)); // vivo
-      for (const d of [-.055, .06]) s.add(stitches(line(on, k * (SEAM + d), .0008, a + .01, b - .01, 40), M.thread));
+      for (const d of [.055, .11]) s.add(stitches(line(on, k * (SEAM + d), .0012, a + .01, b - .01, 40), M.thread));
     }
-    for (let i = 0; i <= ribs; i++) { const t = zone[0] + (zone[1] - zone[0]) * i / ribs; s.add(stitches(Array.from({ length: 13 }, (_, j) => on(t, -SEAM * .88 + SEAM * 1.76 * j / 12, .0008)), M.thread)); }
+    for (let i = 0; i <= ribs; i++) { const t = zone[0] + (zone[1] - zone[0]) * i / ribs; s.add(stitches(Array.from({ length: 13 }, (_, j) => on(t, -SEAM * .88 + SEAM * 1.76 * j / 12, .0022)), M.thread)); }
   }
   // Base, trilhos e regulagem do encosto
   s.add(mesh(soft(.42, .085, .3, .02), M.black, -.03, .35, 0));
@@ -350,7 +350,7 @@ export function roof(M, c) {
   // Costuras duplas na emenda do arco, na barra e em volta da janela
   const over = (i, d) => rows[i].filter((_, j) => j % 2 === 0).map(([x, y, z]) => { const l = Math.hypot(y - 1, z) || 1; return [x, y + (y - 1) / l * d, z + z / l * d]; });
   for (const i of [2, 3]) g.add(stitches(over(i, .0012), M.thread));
-  for (const d of [.014, .021]) g.add(stitches(roundPolyPath([[-1.035 - d, -.50 - d], [-.79 + d, -.45 - d], [-.79 + d, .45 + d], [-1.035 - d, .50 + d]], .06).map(([x, z]) => [x, yAt(x, kAt(z)) + .0012, z]), M.thread, { closed: true }));
+  for (const d of [.014, .021]) { const p = roundPolyPath([[-1.035 - d, -.50 - d], [-.79 + d, -.45 - d], [-.79 + d, .45 + d], [-1.035 - d, .50 + d]], .06), q = p.flatMap((a, i) => { const b = p[(i + 1) % p.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .03); return Array.from({ length: n }, (_, k) => [a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }); g.add(stitches(q.map(([x, z]) => [x - .0015, yAt(x, kAt(z)) + .0022, z]), M.thread, { closed: true })); }
   // Botões de pressão na borda de baixo
   for (const j of [1, S - 1]) for (let i = 4; i < N; i += 7) { const [x, y, z] = rows[i][j]; g.add(mesh(new THREE.SphereGeometry(.0062, 16, 10).scale(1, 1, .5), M.chrome, x, y + .014, z * 1.004)); }
   return g;

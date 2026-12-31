@@ -122,3 +122,19 @@ test('todos os arquivos do site saem com a mesma versão', () => {
   const v = html.match(/js\/app\.js\?v=(\d+)/)[1];
   for (const f of ['css/style.css', ...files]) assert.ok(html.includes(`${f}?v=${v}"`), f);
 });
+
+test('bancos têm costura, couro em escala real e peso que cabe no celular', () => {
+  const car = new Car(); car.apply(DEFAULTS); let seams = 0, tris = 0;
+  car.traverse(o => { if (!o.isMesh) return; if (o.name === 'Costura') seams++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); assert.ok(g.attributes.position.array.every(Number.isFinite), o.name || 'malha com número inválido'); });
+  assert.ok(seams > 20, `só ${seams} costuras`); assert.ok(tris < 1.2e6, `${Math.round(tris)} triângulos`);
+});
+
+test('juntar peças por material mantém o tamanho e a orientação do carro', () => {
+  const whole = joined => { const c = new Car({ joined }); c.apply({ ...DEFAULTS, roof: 'completa', wheel: 'gaucha' }); c.updateMatrixWorld(true); let n = 0, tris = 0, vol = 0; const a = new Vector3(), b = new Vector3(), d = new Vector3();
+    c.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; n++; const { index, attributes: { position: p } } = o.geometry, len = index ? index.count : p.count; tris += len / 3;
+      for (let i = 0; i < len; i += 3) { const [x, y, z] = [a, b, d].map((v, k) => v.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld)); vol += x.dot(y.clone().cross(z)) * Math.sign(o.matrixWorld.determinant()) / 6; } });
+    return { n, tris, vol, box: new Box3().setFromObject(c) }; };
+  const p = whole(false), q = whole(true);
+  assert.equal(q.tris, p.tris); assert.ok(q.n < p.n / 3, `${p.n} -> ${q.n}`); assert.ok(Math.abs(p.vol - q.vol) < 1e-3, `${p.vol} ${q.vol}`);
+  for (const k of ['min', 'max']) assert.ok(p.box[k].distanceTo(q.box[k]) < .002);
+});
