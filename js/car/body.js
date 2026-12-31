@@ -240,17 +240,17 @@ export function buildWindshield(M) {
 }
 
 // ---- Santantônio e acabamento preto da cabine ----------------------------
+export const hoopFront = curve([[.80, -.355], [1.0, -.42], [1.15, -.475], [1.2, -.49], [1.23, -.50]]);
 export function buildHoop(M) {
   const path = [[.712, .80], [.700, .88], [.683, .97], [.663, 1.06], [.640, 1.13], [.60, 1.178], [.53, 1.200], [.36, 1.213], [.18, 1.220], [0, 1.223]];
   const full = [...path, ...path.slice(0, -1).reverse().map(([z, y]) => [-z, y])];
   const c = new THREE.CatmullRomCurve3(full.map(([z, y]) => new THREE.Vector3(0, y, z)), false, 'centripetal');
-  const xf = curve([[.80, -.355], [1.0, -.42], [1.15, -.475], [1.2, -.49], [1.23, -.50]]);
   const xr = curve([[.80, -1.07], [.885, -.98], [.92, -.78], [1.0, -.685], [1.08, -.652], [1.15, -.655], [1.2, -.67], [1.23, -.68]]);
   const N = 120, faces = [[], [], [], []];
   for (let i = 0; i <= N; i++) {
     const p = c.getPointAt(i / N), t = c.getTangentAt(i / N), ny = -t.z, nz = t.y, h = .02;
     const q = (x, s) => [x, p.y + ny * h * s, p.z + nz * h * s];
-    const f = xf(p.y), r = xr(p.y), xs = [0, .33, .66, 1].map(k => f + (r - f) * k);
+    const f = hoopFront(p.y), r = xr(p.y), xs = [0, .33, .66, 1].map(k => f + (r - f) * k);
     faces[0].push(xs.map(x => q(x, 1))); faces[1].push(xs.map(x => q(x, -1)));
     faces[2].push([q(f, -1), [f + .008, p.y, p.z], q(f, 1)]); faces[3].push([q(r, -1), [r - .008, p.y, p.z], q(r, 1)]);
   }

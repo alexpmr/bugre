@@ -1,6 +1,6 @@
 // Peças trocáveis. Cada função devolve um THREE.Group pronto para montar no carro.
 import * as THREE from 'three';
-import { EXH, HEAD, WHEEL, contour, deckY, edge, glassPoint, onCorner, onNose, onTail } from './body.js';
+import { EXH, HEAD, WHEEL, contour, deckY, edge, glassPoint, hoopFront, onCorner, onNose, onTail } from './body.js';
 import { curve, grid, group, lathe, mesh, roundPoly, roundPolyPath, smooth, split, tube } from './geom.js';
 
 const TAU = Math.PI * 2;
@@ -283,27 +283,31 @@ export function dash(M, c) {
 // ---- Capota e acessórios ----------------------------------------------------------
 export function roof(M, c) {
   const g = group(); if (c.roof === 'sem') return g;
-  const U = 32, row = f => Array.from({ length: U + 1 }, (_, j) => f(j / U * 2 - 1));
-  const side = (hw, crown, x, y) => row(u => { const e = Math.abs(u) ** 5; return [x, y + crown * (1 - u * u) - .055 * e, hw * u]; });
-  const R = [row(u => { const p = glassPoint(u, 1); return [p[0] + .01, p[1] + .018, p[2] * 1.02]; }), row(u => { const p = glassPoint(u, 1); return [p[0] - .06, p[1] + .034, p[2] * 1.03]; }), side(.62, .045, 0, 1.2), side(.645, .04, -.3, 1.222), side(.66, .035, -.49, 1.236)];
-  g.add(mesh(grid(R, { flip: true }), M.canvas));
-  for (const s of [0, U]) g.add(mesh(tube(R.map(r => r[s]), .009), M.canvas));
-  // Traseira fechada: a lona desce dos dois lados até a borda da cabine, com janela de plástico atrás
-  const top = curve([[-1.095, .925], [-1.0, 1.02], [-.86, 1.15], [-.74, 1.228], [-.62, 1.262], [-.46, 1.268]]), N = 60, S = 72, rows = [];
+  // Traseira fechada: a lona cobre o santantônio inteiro e desce até a borda da cabine, com janela de plástico atrás
+  const top = curve([[-1.095, .925], [-1.0, 1.02], [-.86, 1.15], [-.74, 1.228], [-.62, 1.262], [-.46, 1.268], [-.33, 1.268]]), N = 60, S = 72;
   // Seção da lona: o mesmo desenho do arco, um pouco maior para passar por fora dele (altura e meia largura de 0 a 1)
   const arc = new THREE.CatmullRomCurve3([[1.03, 0], [1.015, .2], [.99, .42], [.965, .64], [.94, .79], [.885, .9], [.78, .955], [.53, .982], [.26, .995], [0, 1]].map(([z, y]) => new THREE.Vector3(z, y, 0)), false, 'centripetal');
   const sec = Array.from({ length: S + 1 }, (_, j) => { const p = arc.getPointAt(1 - Math.abs(1 - 2 * j / S)); return [j > S / 2 ? -p.x : p.x, p.y]; });
-  const kAt = z => { z = Math.abs(z) / .722; const i = sec.findIndex(p => p[0] <= z), [a, b] = [sec[i - 1], sec[i]]; return a[1] + (b[1] - a[1]) * (a[0] - z) / (a[0] - b[0]); };
-  for (let i = 0; i <= N; i++) {
-    const x = -.46 - .635 * i / N, y0 = deckY(x, .69) + .014, h = top(x) - y0;
-    rows.push(sec.map(([z, k]) => [x, y0 + h * k, .722 * z]));
-  }
+  const kAt = z => { z = Math.abs(z) / .722; const i = Math.max(1, sec.findIndex(p => p[0] <= z)), [a, b] = [sec[i - 1], sec[i]]; return a[1] + (b[1] - a[1]) * (a[0] - z) / (a[0] - b[0]); };
+  const yAt = (x, k) => { const y0 = deckY(x, .69) + .014; return y0 + (top(x) - y0) * k; };
+  const front = k => { let x = -.45; for (let i = 0; i < 6; i++) x = hoopFront(yAt(x, k)) + .022; return x; }; // passa à frente do arco, que fica escondido
+  const rows = Array.from({ length: N + 1 }, (_, i) => sec.map(([z, k]) => { const a = front(k), x = a + (-1.095 - a) * i / N; return [x, yAt(x, k), .722 * z]; }));
+  const hem = rows[0].map(([x, y, z]) => [x - .004, y - .035 * smooth(.95, 1.2, y), z * (1 - .045 * (1 - smooth(1.2, 1.26, y)))]);
+  g.add(mesh(grid([hem, rows[0]], { flip: true }), M.canvas));
+  // Teto esticado: retas do quadro do para-brisa até o arco, sem barriga
+  const U = 32, row = f => Array.from({ length: U + 1 }, (_, j) => f(j / U * 2 - 1));
+  const lip = row(u => { const p = glassPoint(u, 1); return [p[0] + .01, p[1] + .018, p[2] * 1.02]; }), A = row(u => { const p = glassPoint(u, 1); return [p[0] - .06, p[1] + .034, p[2] * 1.03]; });
+  const B = row(u => { const z = .668 * u, k = kAt(z), x = front(k) - .03; return [x, yAt(x, k) + .003, z]; });
+  const R = [lip, ...Array.from({ length: 13 }, (_, i) => A.map((a, j) => a.map((v, n) => v + (B[j][n] - v) * i / 12)))];
+  g.add(mesh(grid(R, { flip: true }), M.canvas));
+  for (const s of [0, U]) { const t = mesh(tube(R.slice(1).map(r => r[s]), .007), M.canvas); t.name = 'Borda do teto'; g.add(t); }
   const pane = roundPoly([[-1.035, -.50], [-.79, -.45], [-.79, .45], [-1.035, .50]], .05), high = x => deckY(x, .69) + (top(x) - deckY(x, .69)) * .55;
   const [win, cloth] = split(grid(rows, { flip: true }), (x, y, z) => y > high(x) ? pane(x, z) : -1);
   const w = mesh(win, M.vinyl); w.castShadow = false; w.name = 'Janela traseira'; g.add(mesh(cloth, M.canvas), w);
   const seam = roundPolyPath([[-1.035, -.50], [-.79, -.45], [-.79, .45], [-1.035, .50]], .05).map(([x, z]) => { const y0 = deckY(x, .69) + .014; return [x, y0 + (top(x) - y0) * kAt(z) + .001, z]; });
   g.add(mesh(tube(seam, .005, { closed: true, seg: 160 }), M.canvas));
   g.add(mesh(tube(rows[N].filter((_, j) => j % 3 === 0), .008), M.canvas));
+  g.add(mesh(tube(rows[0].filter((_, j) => j % 3 === 0), .006), M.canvas));
   for (const j of [0, S]) g.add(mesh(tube(rows.filter((_, i) => i % 6 === 0).map(r => r[j]), .008), M.canvas));
   return g;
 }

@@ -67,6 +67,11 @@ test('farolete laranja é fixo, fica na quina e acompanha a curva', () => {
   const car = new Car(); car.apply(DEFAULTS); const l = car.slots.small.g.children.filter(o => o.name === 'Farolete'); assert.equal(l.length, 2);
   const b = new Box3().setFromObject(l[0]); assert.ok(b.max.z > .65 && b.max.x - b.min.x > .06 && b.max.y < .40, JSON.stringify(b));
 });
+test('teto da capota é reto do para-brisa ao santantônio e a lona passa à frente do arco', () => {
+  const car = new Car(); car.apply({ ...DEFAULTS, roof: 'completa' }); const g = car.slots.roof.g, e = g.children.filter(o => o.name === 'Borda do teto'); assert.equal(e.length, 2);
+  for (const o of e) { const c = o.geometry.parameters.path, a = c.getPoint(0), b = c.getPoint(1); for (let t = 0; t <= 1; t += .1) { const p = c.getPoint(t), k = (p.x - a.x) / (b.x - a.x); assert.ok(Math.abs(a.y + (b.y - a.y) * k - p.y) < .002, `barriga em ${t}`); } }
+  const cloth = new Box3().setFromObject(g), hoop = new Box3().setFromObject(car.slots.hoop.g); assert.ok(cloth.min.x < hoop.min.x);
+});
 test('para-lamas cobrem os pneus de fábrica', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
   const w = car.slots.wheels.g, body = car.slots.body.g.children[0].geometry.attributes.position;
