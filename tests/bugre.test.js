@@ -5,6 +5,7 @@ import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, DEFAULTS, FIELDS, PRESETS, sanitize, summary } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
+import { deckY } from '../js/car/body.js';
 
 test('toda opção padrão existe no catálogo', () => {
   assert.deepEqual(Object.keys(DEFAULTS).sort(), FIELDS.map(f => f.id).sort());
@@ -52,11 +53,32 @@ test('controle deslizante aceita só valores do intervalo e lê o rebaixamento a
   assert.equal(sanitize({ dropF: '99' }).dropF, '9'); assert.equal(sanitize({ trackR: '-999' }).trackR, '-30'); assert.equal(sanitize({ trackR: '12' }).trackR, '10'); assert.equal(sanitize({ dropF: 'x' }).dropF, '0'); assert.equal(sanitize({ dropF: '' }).dropF, '0');
   const old = sanitize({ drop: '6' }); assert.equal(old.dropF + old.dropR, '66');
 });
-test('lanterna da Kombi fica na quina, curva, com a ré para o centro', () => {
-  const car = new Car(); car.apply(DEFAULTS); const t = car.slots.tail.g.children[0], b = new Box3().setFromObject(t);
-  assert.ok(b.max.z > .69 && b.max.z < .76, `${b.max.z}`); assert.ok(b.max.x - b.min.x > .08, 'acompanha a curva');
-  const z = m => { const q = new Box3(); t.children.filter(o => o.material === m).forEach(o => q.union(new Box3().setFromObject(o))); return q; };
-  assert.ok(z(car.M.lampAmber).min.z > z(car.M.lampRed).max.z - .01); assert.ok(z(car.M.lampClear).min.z < z(car.M.lampRed).min.z);
+test('lanterna da Kombi é plana, com o âmbar para fora e a ré para o centro', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
+  car.slots.tail.g.children.forEach((t, i) => {
+    const s = i ? -1 : 1, z = m => { const q = new Box3(); t.children.filter(o => o.material === m && !o.isInstancedMesh).forEach(o => q.union(new Box3().setFromObject(o))); return (q.min.z + q.max.z) / 2 * s; };
+    assert.ok(z(car.M.lampAmber) > z(car.M.lampRed) && z(car.M.lampRed) > z(car.M.lampClear));
+    const local = new Box3(); t.children.forEach(o => { o.geometry.computeBoundingBox(); if (!o.isInstancedMesh) local.union(o.geometry.boundingBox.clone().translate(o.position)); }); assert.ok(local.max.z - local.min.z < .05, 'plana');
+    const face = new Vector3(0, 0, 1).transformDirection(t.matrixWorld); assert.ok(face.x < -.95, `voltada para trás: ${face.x}`);
+  });
+});
+test('farolete laranja é fixo, fica na quina e acompanha a curva', () => {
+  assert.ok(!FIELDS.some(f => f.id === 'small')); assert.deepEqual(sanitize({ small: 'redondo' }), DEFAULTS);
+  const car = new Car(); car.apply(DEFAULTS); const l = car.slots.small.g.children.filter(o => o.name === 'Farolete'); assert.equal(l.length, 2);
+  const b = new Box3().setFromObject(l[0]); assert.ok(b.max.z > .65 && b.max.x - b.min.x > .06 && b.max.y < .40, JSON.stringify(b));
+});
+test('para-lamas cobrem os pneus de fábrica', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
+  const w = car.slots.wheels.g, body = car.slots.body.g.children[0].geometry.attributes.position;
+  for (const wx of [1.131, -1.131]) {
+    let tyre = 0, arch = 0; const v = new Vector3();
+    w.traverse(o => { if (o.material === car.M.tyre && !o.isInstancedMesh) { const b = new Box3().setFromObject(o); if (Math.abs((b.min.x + b.max.x) / 2 - wx) < .1) tyre = Math.max(tyre, b.max.z); } });
+    for (let i = 0; i < body.count; i++) { v.fromBufferAttribute(body, i); if (Math.abs(Math.hypot(v.x - wx, v.y - .3) - .37) < .03 && v.y > .5) arch = Math.max(arch, v.z); }
+    assert.ok(tyre > .7 && arch > tyre + (wx > 0 ? .02 : 0), `${wx}: pneu ${tyre}, para-lama ${arch}`);
+  }
+});
+test('tampa traseira cai para os lados sem afundar', () => {
+  for (const x of [-1.3, -1.5, -1.7, -1.85]) { let last = Infinity, slope = 0; for (let z = 0; z <= .72; z += .04) { const y = deckY(x, z); assert.ok(y <= last + 1e-9, `${x} ${z}`); if (z && z < .66) { assert.ok(last - y >= slope - 1e-3, `côncava em ${x} ${z}`); slope = last - y; } last = y; } }
 });
 test('ponteira muda de grossura sem mexer na carroceria', () => {
   const car = new Car(), w = () => { const b = new Box3().setFromObject(car.slots.exhaust.g.children[0]); return b.max.z - b.min.z; }; car.apply(DEFAULTS); const m = w(), body = car.slots.body;

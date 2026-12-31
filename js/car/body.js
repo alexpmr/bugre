@@ -9,7 +9,7 @@ export const HEAD = { x: 1.575, y: 0.615, z: 0.565 };
 const NOSE = 2.02, TAIL = -1.92;
 const halfWidth = curve([[-1.92, .755], [-1.13, .785], [-.4, .76], [.15, .745], [.7, .755], [1.13, .77], [2.02, .765]]);
 const centre = curve([[-1.92, .868], [-1.6, .895], [-1.3, .905], [-1.0, .91], [.7, .85], [.889, .815], [1.3, .72], [1.753, .585], [1.92, .515], [2.02, .465]]);
-export const edge = curve([[-1.92, .82], [-1.6, .865], [-1.1, .885], [-.75, .855], [-.42, .815], [-.31, .775], [-.2, .69], [-.08, .59], [.05, .535], [.2, .52],
+export const edge = curve([[-1.92, .846], [-1.6, .876], [-1.1, .892], [-.75, .855], [-.42, .815], [-.31, .775], [-.2, .69], [-.08, .59], [.05, .535], [.2, .52],
   [.34, .54], [.43, .61], [.49, .72], [.55, .80], [.66, .835], [.85, .835], [1.13, .80], [1.4, .745], [1.6, .67], [1.75, .59], [1.9, .515], [2.02, .465]]);
 const podTop = curve([[.75, .80], [1.0, .815], [1.3, .778], [1.575, .722]]);
 
@@ -17,7 +17,6 @@ const podTop = curve([[.75, .80], [1.0, .815], [1.3, .778], [1.575, .722]]);
 export function deckY(x, z) {
   const a = Math.min(1, Math.abs(z) / .68);
   let y = centre(x) + (edge(x) - centre(x)) * a * a;
-  y -= .08 * Math.min(1, Math.abs(z) / .76) ** 2 * Math.min(1, Math.max(0, (-.95 - x) / .95)); // caída suave da traseira para os lados
   const dz = (Math.abs(z) - HEAD.z) / .135;
   const soft = .012 + .34 * smooth(.72, 1.05, dz); // o degrau existe só na boca do farol; o flanco externo desce suave
   if (x > .75 && x < HEAD.x + soft && Math.abs(dz) < 1.6) {
@@ -39,11 +38,11 @@ export function deckY(x, z) {
 function outline(step) {
   const raw = [];
   const end = (x, x0, x1, n) => Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, (x - x0) / (x1 - x0)), n)), 1 / n);
-  const xs = [], K = 1500, nf = 3.2, nr = 4.4;
+  const xs = [], K = 1500, nf = 3.2, nr = 4, LR = .13; // LR: quanto a quina traseira avança; o painel entre as quinas é plano
   for (let i = 0; i <= K; i++) xs.push(NOSE - .82 * (i / K) ** nf);
-  for (let i = 1; i < K; i++) xs.push(1.2 - 2.55 * i / K);
-  for (let i = 0; i <= K; i++) xs.push(TAIL + .57 * (1 - i / K) ** nr);
-  for (const x of xs) raw.push([x, halfWidth(x) * end(x, 1.2, NOSE, nf) * end(x, -1.35, TAIL, nr)]);
+  for (let i = 1; i < K; i++) xs.push(1.2 - (1.2 - TAIL - LR) * i / K);
+  for (let i = 0; i <= K; i++) xs.push(TAIL + LR * (1 - i / K) ** nr);
+  for (const x of xs) raw.push([x, halfWidth(x) * end(x, 1.2, NOSE, nf) * end(x, TAIL + LR, TAIL, nr)]);
   const N = raw.length - 1;
   const out = [raw[0]]; let acc = 0;
   for (let i = 1; i <= N; i++) {
@@ -59,16 +58,16 @@ function outline(step) {
 }
 
 const bottom = curve([[-1.92, .385], [-1.5, .37], [-1.42, .34], [-.8, .275], [.8, .27], [1.4, .30], [2.02, .275]]);
-const corner = x => .016 + .06 * smooth(-1.9, -1.3, x) * (1 - .45 * smooth(1.6, 1.98, x));
+const corner = x => .016 + .06 * smooth(-1.94, -1.5, x) * (1 - .45 * smooth(1.6, 1.98, x));
 
 /** Deslocamento lateral da parede: volume dos para-lamas, vinco e recuo inferior. */
 const sillLine = x => .465 + .036 * (x + .56) / 1.27;
 function sideOut(x, y) {
   let o = 0;
-  for (const [wx, amp] of [[WHEEL.front, .034], [WHEEL.rear, .02]]) {
-    const r = Math.hypot(x - wx, y - .3);
-    o += amp * Math.exp(-(((r - .37) / (r < .37 ? .2 : .085)) ** 2)) * smooth(.24, .42, y);
-  }
+  const flare = (wx, amp, wide) => { const r = Math.hypot(x - wx, y - .3); return amp * Math.exp(-(((r - .37) / (r < .37 ? .2 : wide)) ** 2)) * smooth(.24, .42, y); };
+  o += flare(WHEEL.rear, .02, .085) + flare(WHEEL.front, .022, .11);
+  // Aba do para-lama dianteiro: faixa em volta do arco que sai para cobrir o pneu
+  o += .046 * (1 - smooth(.385, .485, Math.hypot(x - 1.125, y - .295))) * smooth(.12, .26, y);
   // Sulco lateral: nasce raso junto à roda dianteira, afunda para trás e termina num corte inclinado
   const line = sillLine(x), cut = -.53 - (line - y) * .5;
   o -= (.002 + .03 * smooth(.72, -.5, x)) * (1 - smooth(line - .012, line, y)) * smooth(cut - .008, cut + .026, x) * (1 - smooth(.70, .76, x));
@@ -81,31 +80,39 @@ function sideOut(x, y) {
 const RECESS = .026;
 function tailRecess(o, y, top) {
   if (o.x > -1.6) return 0;
-  const r = .06, a = y - top + .03 + r, b = o.z - .722 + r, d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
+  const r = .085, a = y - top + .03 + r, b = o.z - .722 + r, d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
   return RECESS * (1 - smooth(-.016, .002, d)) * smooth(.585, .605, y);
 }
 
 /** Ponto da frente (ou da traseira) na altura y e lateral z, com o giro que o deixa rente à chapa. */
 export function onNose(y, z, off = 0, tail = false) {
-  const s = Math.sign(z) || 1, [h, p] = contour(y, off - (tail && y > .6 ? RECESS : 0), o => tail ? o.x < -1.45 : o.x > 1.2);
+  const s = Math.sign(z) || 1, [h, p] = contour(y, off - (tail && y > .6 ? RECESS : 0), o => tail ? o.x < -1.45 : o.x > 1.2, .012);
   const o = h.reduce((a, b) => Math.abs(b.z - Math.abs(z)) < Math.abs(a.z - Math.abs(z)) ? b : a);
   return { pos: p(o, s), turn: -s * Math.atan2(o.nz, o.nx) };
 }
 
-/** Leva (u, v, d) à quina traseira: u segue o contorno a partir da ponta de fora, v é a altura e d o quanto sai da chapa. */
+/** Leva (u, v, d) à quina da frente: u segue o contorno de fora para dentro, v é a altura e d o quanto sai da chapa. */
 export function onCorner(side, y, zOut) {
-  const [h, p] = contour(y, -RECESS, o => o.x < -1.45 && o.z <= zOut + .03);
-  const pts = h.map(o => { const q = p(o, 1); return [q[0], q[2], o.nx, o.nz]; }); let at = 0;
-  const len = pts.map((q, i) => i ? at += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0), start = len[pts.findIndex(q => q[1] <= zOut)];
+  const [h, p] = contour(y, 0, o => o.x > 1.45 && o.z <= zOut + .03, .012), len = []; let at = 0;
+  const pts = h.map(o => { const q = p(o, 1); return [q[0], q[2], o.nx, o.nz]; }).reverse();
+  pts.forEach((q, i) => len.push(i ? at += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0));
+  const start = len[pts.findIndex(q => q[1] <= zOut)];
   return (u, v, d) => {
     const t = start + u, i = Math.max(1, len.findIndex(l => l >= t)), k = (t - len[i - 1]) / (len[i] - len[i - 1]), q = pts[i].map((b, n) => pts[i - 1][n] + (b - pts[i - 1][n]) * k);
     return [q[0] + q[2] * d, y + v, side * (q[1] + q[3] * d)];
   };
 }
+/** Plano reto apoiado no painel traseiro entre duas laterais: centro e giro de uma peça plana. */
+export function onTail(side, y, zIn, zOut) {
+  const [h, p] = contour(y, -RECESS, o => o.x < -1.6 && o.z >= zIn && o.z <= zOut, .006), q = h.map(o => p(o, 1)), a = q[0], b = q[q.length - 1];
+  const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = [-Math.abs(b[2] - a[2]) / l, Math.abs(b[0] - a[0]) / l], out = Math.max(...q.map(c => (c[0] - a[0]) * n[0] + (c[2] - a[2]) * n[1]));
+  return { pos: [(a[0] + b[0]) / 2 + n[0] * out, y, side * ((a[2] + b[2]) / 2 + n[1] * out)], turn: Math.atan2(n[0], side * n[1]) };
+}
 
+const outlines = {};
 /** Linha da carroceria na altura y; usada também pelos para-choques. */
-export function contour(y, off, filter) {
-  const half = outline(.03).filter(filter);
+export function contour(y, off, filter, step = .03) {
+  const half = (outlines[step] ??= outline(step)).filter(filter);
   const p = (o, s) => [o.x + o.nx * (sideOut(o.x, y) + off), y, s * (o.z + o.nz * (sideOut(o.x, y) + off))];
   return [half, p];
 }

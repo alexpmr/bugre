@@ -1,6 +1,6 @@
 // Peças trocáveis. Cada função devolve um THREE.Group pronto para montar no carro.
 import * as THREE from 'three';
-import { EXH, HEAD, WHEEL, contour, deckY, edge, glassPoint, onCorner, onNose } from './body.js';
+import { EXH, HEAD, WHEEL, contour, deckY, edge, glassPoint, onCorner, onNose, onTail } from './body.js';
 import { curve, grid, group, lathe, mesh, roundPoly, roundPolyPath, smooth, split, tube } from './geom.js';
 
 const TAU = Math.PI * 2;
@@ -111,7 +111,7 @@ export function headlights(M, c) {
 
 // ---- Lanternas (luz para +Z) -----------------------------------------------
 export function taillight(M, style, inner) {
-  if (style === 'kombi') return kombiLight(M, (u, v, d) => [u - KOMBI / 2, v, d - .5 * (u - KOMBI / 2) ** 2], false);
+  if (style === 'kombi') return kombiLight(M);
   const R = .068, cup = m => mesh(lathe([[R - .002, -.02], [R + .004, -.018], [R + .005, .012], [R, .018], [R - .005, .014]]), m), g = group();
   const disk = (r, z, m) => mesh(lathe([[r, z - .004], [r * .96, z], [0, z + .002]]), m);
   if (style === 'led') {
@@ -123,32 +123,37 @@ export function taillight(M, style, inner) {
   if (style === 'afterburner') { g.add(cup(M.black), mesh(lathe([[R - .004, .01], [R - .012, .016], [R - .02, .01], [R - .03, -.004], [.02, -.01], [.018, .006], [0, .01]]), M.lampRed), ring(R - .026, .002, .001, M.chrome)); }
   return g;
 }
-/** Lanterna da Kombi deitada, a padrão do Bugre: âmbar na quina, dois gomos vermelhos e a ré para o centro. `put(u, v, d)` leva cada ponto à chapa. */
-const KOMBI = .30;
-function kombiLight(M, put, flip) {
-  const g = group(), H = .052;
-  // Almofada de cantos arredondados que acompanha a curva da carroceria
-  const pad = (u0, u1, h, d0, d1, ra, rb, m) => {
-    const rows = [], n = Math.max(8, Math.round((u1 - u0) / .006)), round = (t, r) => t >= r ? 0 : r - Math.sqrt(Math.max(0, r * r - (r - t) ** 2));
-    for (let i = 0; i <= n; i++) {
-      const u = u0 + (u1 - u0) * (1 - Math.cos(Math.PI * i / n)) / 2, k = h - Math.max(round(u - u0, ra), round(u1 - u, rb)), e = Math.min(1, Math.min(u - u0, u1 - u) / .004), d = d0 + (d1 - d0) * e;
-      rows.push([[-k, d0], [-k, d0 + (d - d0) * .7], [-k + .004, d], [0, d + .003 * e], [k - .004, d], [k, d0 + (d - d0) * .7], [k, d0]].map(([v, q]) => put(u, v, q)));
-    }
-    g.add(mesh(grid(rows, { flip }), m));
+/** Lanterna da Kombi deitada, a padrão do Bugre: peça plana de pontas arredondadas, âmbar por fora, vermelho no meio e ré por dentro (+X). */
+function kombiLight(M) {
+  const g = group(), L = .145, H = .051;
+  // Meia altura da peça em x, com e de recuo em relação à borda de fora
+  const half = (x, e) => { const t = Math.min(1, (L - e - Math.abs(x)) / (.029 - e * .4)); return (H - e) * (1 - .05 * (x / L) ** 2) * (1 - (1 - Math.max(0, t)) ** 2.5) ** (1 / 2.5); };
+  const plate = (x0, x1, e, z0, z1, m, bevel = .002) => {
+    const a = Math.max(x0, e - L), b = Math.min(x1, L - e), top = Array.from({ length: 49 }, (_, i) => { const x = a + (b - a) * (1 - Math.cos(Math.PI * i / 48)) / 2; return [x, half(x, e)]; });
+    g.add(mesh(extrude(shapeOf([...top, ...top.slice().reverse().map(([x, y]) => [x, -y])].filter(([x, y], i, l) => !i || Math.hypot(x - l[i - 1][0], y - l[i - 1][1]) > 1e-5)), z1 - z0 - bevel * 2, bevel), m, 0, 0, z0 + bevel));
   };
-  pad(-.005, KOMBI + .005, H + .005, -.004, .005, .03, .03, M.black);
-  pad(0, KOMBI, H, .003, .011, .026, .026, M.lampClear);
-  for (const [a, b, ra, rb, m] of [[.010, .096, .02, .002, M.lampAmber], [.0975, .150, .002, .002, M.lampRed], [.151, .218, .002, .002, M.lampRed], [.2195, .290, .002, .02, M.lampClear]]) {
-    pad(a, b, H - .008, .009, .024, ra, rb, m);
-    for (let i = -4; i <= 4; i++) g.add(mesh(tube([0, .25, .5, .75, 1].map(t => put(a + .006 + (b - a - .012) * t, i * .0088, .0258)), .0009, { seg: 10, radial: 4 }), m));
+  plate(-1, 1, -.003, -.02, .003, M.rubber); plate(-1, 1, 0, .001, .010, M.lampRim, .003);
+  // Moldura transparente frisada em toda a volta
+  const loop = e => { const t = Array.from({ length: 61 }, (_, i) => { const x = -(L - e) * Math.cos(Math.PI * i / 60); return [x, half(x, e)]; }); return [...t, ...t.slice(1, -1).reverse().map(([x, y]) => [x, -y])]; };
+  const path = new THREE.CatmullRomCurve3(loop(.0065).map(([x, y]) => new THREE.Vector3(x, y, .0098)), true), n = 200, ribs = new THREE.InstancedMesh(new THREE.BoxGeometry(.0014, .0075, .0016), M.chrome, n), o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) { const p = path.getPointAt(i / n), t = path.getTangentAt(i / n); o.position.copy(p); o.rotation.z = Math.atan2(t.y, t.x); o.updateMatrix(); ribs.setMatrixAt(i, o.matrix); }
+  g.add(ribs);
+  for (const e of [.0015, .0125]) g.add(mesh(tube(loop(e).map(([x, y]) => [x, y, .0095]), .0011, { closed: true, seg: 160, radial: 5 }), M.lampRim));
+  // Lentes, com frisos nos dois sentidos
+  for (const [a, b, m, dx] of [[-1, -.047, M.lampAmber, .007], [-.046, .003, M.lampRed, .0045], [.004, .073, M.lampRed, .007], [.074, 1, M.lampClear, .0045]]) {
+    plate(a, b, .014, .008, .021, m);
+    const x0 = Math.max(a, .014 - L) + .003, x1 = Math.min(b, L - .014) - .003, bars = [];
+    for (let x = x0 + .004; x < x1; x += dx) bars.push([x, 0, .0011, half(x, .017) * 2]);
+    for (let y = -.032; y <= .0321; y += .008) { let p = x0, q = x1; while (half(p, .017) < Math.abs(y)) p += .001; while (half(q, .017) < Math.abs(y)) q -= .001; bars.push([(p + q) / 2, y, q - p, .0011]); }
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, .0012), m, bars.length); bars.forEach(([x, y, w, h], i) => { o.position.set(x, y, .0212); o.rotation.set(0, 0, 0); o.scale.set(w, h, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); o.scale.set(1, 1, 1); g.add(im);
   }
-  for (const u of [.030, .150, .270]) g.add(mesh(new THREE.SphereGeometry(.0042, 10, 8), M.chrome, ...put(u, .004, .027)));
+  for (const x of [-.120, .0035, .120]) g.add(mesh(lathe([[.0065, .020], [.006, .0235], [.0045, .0235], [.004, .021], [0, .021]], 20), M.lampRim, x, 0, 0), mesh(new THREE.SphereGeometry(.0032, 10, 8), M.steelDark, x, 0, .0215));
   return g;
 }
 export function taillights(M, c) {
   const g = group();
   if (c.tail === 'kombi') {
-    for (const s of [1, -1]) g.add(kombiLight(M, onCorner(s, .678, .705), s > 0));
+    for (const s of [1, -1]) { const t = kombiLight(M), { pos, turn } = onTail(s, .69, .345, .655); t.scale.set(s > 0 ? -1.07 : 1.07, 1.07, 1); t.position.set(...pos); t.rotation.y = turn; g.add(t); }
     return g;
   }
   for (const s of [1, -1]) for (const [z, inner] of [[.415, true], [.568, false]]) {
@@ -170,23 +175,23 @@ export function bumpers(M) { // de fibra, junto da carroceria: não é opção
   for (const [y, f] of [[.435, front], [.54, rear]]) { const r = band(y, f, true); g.add(mesh(grid(r, { flip: y < .5 }), M.bumper)); }
   return g;
 }
-/** Faroletes: setas e luzes pequenas sob o para-choque dianteiro. */
-export function smallLamps(M, c) {
+/** Luzes sob o para-choque dianteiro, sempre as mesmas: farolete laranja da Variant, abaulado na quina, e a lanterna retangular ao lado da placa. */
+export function smallLamps(M) {
   const g = group();
+  // Almofada comprida de pontas arredondadas que acompanha a curva da fibra; afina para a ponta de fora
+  const pad = (put, u0, u1, h, d0, d1, m) => {
+    const rows = [], n = 40;
+    for (let i = 0; i <= n; i++) {
+      const u = u0 + (u1 - u0) * (1 - Math.cos(Math.PI * i / n)) / 2, t = Math.min(1, Math.min(u - u0, u1 - u) / .012), e = Math.sqrt(1 - (1 - t) ** 2), k = h * (.72 + .28 * smooth(0, .7, (u - u0) / (u1 - u0))) * (.45 + .55 * e), d = d0 + (d1 - d0) * e;
+      rows.push([[-k, d0], [-k * .97, d0 + (d - d0) * .6], [-k * .7, d0 + (d - d0) * .92], [0, d], [k * .7, d0 + (d - d0) * .92], [k * .97, d0 + (d - d0) * .6], [k, d0]].map(([v, q]) => put(u, v, q)));
+    }
+    return mesh(grid(rows), m);
+  };
   for (const s of [1, -1]) {
-    const put = (geo, mat, z, off) => { const { pos, turn } = onNose(.35, s * z, off), m = mesh(geo, mat, ...pos); m.rotation.y = turn; g.add(m); };
-    const round = (r, m, z) => { put(new THREE.CylinderGeometry(r * 1.18, r * 1.18, .02, 28).rotateZ(Math.PI / 2), M.chrome, z, .002); put(new THREE.SphereGeometry(r, 24, 16).scale(.35, 1, 1), m, z, .012); };
-    if (c.small === 'original') {
-      put(new THREE.BoxGeometry(.014, .03, .10), M.lampAmber, .56, .003);
-      put(new THREE.BoxGeometry(.03, .064, .15), M.black, .31, -.004);
-      put(new THREE.BoxGeometry(.012, .046, .13), M.lampFog, .31, .008);
-    }
-    if (c.small === 'fabrica') { put(new THREE.BoxGeometry(.016, .05, .19), M.black, .47, 0); put(new THREE.BoxGeometry(.014, .038, .176), M.lampAmber, .47, .007); }
-    if (c.small === 'redondo') { round(.03, M.lampAmber, .54); round(.034, M.lampFog, .32); }
-    if (c.small === 'led') {
-      put(new THREE.BoxGeometry(.022, .05, .30), M.black, .42, -.004);
-      for (let i = 0; i < 6; i++) put(new THREE.BoxGeometry(.01, .026, .034), i > 3 ? M.lampAmber : M.lampWhite, .305 + i * .046, .010);
-    }
+    const put = onCorner(s, .374, .68), lens = pad(put, .004, .206, .0185, .002, .020, M.lampAmber); lens.name = 'Farolete';
+    g.add(pad(put, 0, .21, .022, -.006, .005, M.black), lens);
+    for (const v of [-.008, 0, .008]) g.add(mesh(tube(Array.from({ length: 9 }, (_, i) => put(.03 + .02 * i, v * (.8 + .025 * i), .0195 - Math.abs(v) * .12)), .0008, { seg: 24, radial: 4 }), M.lampAmber));
+    for (const [geo, mat, off] of [[new THREE.BoxGeometry(.03, .064, .15), M.black, -.004], [new THREE.BoxGeometry(.012, .046, .13), M.lampFog, .008]]) { const { pos, turn } = onNose(.35, s * .31, off), m = mesh(geo, mat, ...pos); m.rotation.y = turn; g.add(m); }
   }
   return g;
 }
