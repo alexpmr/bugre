@@ -146,13 +146,13 @@ export function stitches(points, mat, { step = .011, len = .0072, r = .0011, clo
 /** Junta as peças opacas de mesmo material numa malha só: a placa de vídeo recebe dezenas de pedidos em vez de centenas. */
 export function compact(g) {
   g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), sets = new Map();
-  g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.material.transparent) { const k = o.material.uuid + o.castShadow; sets.has(k) ? sets.get(k).push(o) : sets.set(k, [o]); } });
+  g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && !o.material.transparent) { const k = o.material.uuid + o.castShadow; sets.has(k) ? sets.get(k).push(o) : sets.set(k, [o]); } });
   for (const list of sets.values()) {
     if (list.length < 2) continue;
     let n = 0, t = 0; for (const { geometry: q } of list) { n += q.attributes.position.count; t += q.index ? q.index.count : q.attributes.position.count; }
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint32Array(t); let v = 0, k = 0;
     for (const o of list) {
-      const q = o.geometry, m = inv.clone().multiply(o.matrixWorld), c = q.attributes.position.count, len = q.index ? q.index.count : c, flip = m.determinant() < 0;
+      const q = o.geometry.clone(), m = inv.clone().multiply(o.matrixWorld), c = q.attributes.position.count, len = q.index ? q.index.count : c, flip = m.determinant() < 0;
       for (let i = 0; i < len; i++) { const j = flip ? i - i % 3 + 2 - i % 3 : i; idx[k + i] = v + (q.index ? q.index.getX(j) : j); }
       q.applyMatrix4(m); pos.set(q.attributes.position.array, v * 3); nor.set(q.attributes.normal.array, v * 3); if (q.attributes.uv) uv.set(q.attributes.uv.array, v * 2);
       v += c; k += len; o.removeFromParent();

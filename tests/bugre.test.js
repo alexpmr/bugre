@@ -130,11 +130,24 @@ test('bancos têm costura, couro em escala real e peso que cabe no celular', () 
 });
 
 test('juntar peças por material mantém o tamanho e a orientação do carro', () => {
-  const whole = joined => { const c = new Car({ joined }); c.apply({ ...DEFAULTS, roof: 'completa', wheel: 'gaucha' }); c.updateMatrixWorld(true); let n = 0, tris = 0, vol = 0; const a = new Vector3(), b = new Vector3(), d = new Vector3();
+  const whole = joined => { const c = new Car({ joined }); c.apply({ ...DEFAULTS, roof: 'completa', wheel: 'gaucha' }); c.updateMatrixWorld(true); let n = 0, tris = 0, vol = 0, reach = 0; const a = new Vector3(), b = new Vector3(), d = new Vector3();
     c.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; n++; const { index, attributes: { position: p } } = o.geometry, len = index ? index.count : p.count; tris += len / 3;
-      for (let i = 0; i < len; i += 3) { const [x, y, z] = [a, b, d].map((v, k) => v.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld)); vol += x.dot(y.clone().cross(z)) * Math.sign(o.matrixWorld.determinant()) / 6; } });
-    return { n, tris, vol, box: new Box3().setFromObject(c) }; };
+      for (let i = 0; i < len; i += 3) { const [x, y, z] = [a, b, d].map((v, k) => v.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld)); reach += (x.distanceTo(new Vector3(3, 2, 5)) + y.x * y.z) / 1e4; vol += x.dot(y.clone().cross(z)) * Math.sign(o.matrixWorld.determinant()) / 6; } });
+    return { n, tris, vol, reach, box: new Box3().setFromObject(c) }; };
   const p = whole(false), q = whole(true);
   assert.equal(q.tris, p.tris); assert.ok(q.n < p.n / 3, `${p.n} -> ${q.n}`); assert.ok(Math.abs(p.vol - q.vol) < 1e-3, `${p.vol} ${q.vol}`);
+  assert.ok(Math.abs(p.reach - q.reach) < .01, `peças fora do lugar: ${p.reach} ${q.reach}`);
   for (const k of ['min', 'max']) assert.ok(p.box[k].distanceTo(q.box[k]) < .002);
+});
+
+test('freio de mão aponta para a frente e cada volante monta sem erro', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const grip = []; car.traverse(o => { if (o.material === car.M.grip) { const b = new Box3().setFromObject(o); if (Math.abs(b.min.z) < .03 && Math.abs(b.max.z) < .03) grip.push(b); } });
+  const lever = grip.reduce((a, b) => a.union(b), new Box3()); assert.ok(lever.max.x > 0 && lever.min.x > -.13 && lever.max.x < .1, JSON.stringify(lever));
+  const kinds = FIELDS.find(f => f.id === 'steering').options.map(o => o.v); assert.ok(kinds.length >= 6);
+  const seen = new Set(kinds.map(steering => { car.apply({ ...DEFAULTS, steering }); let n = 0, s = 0; car.slots.dash.g.traverse(o => { if (o.isMesh) { n++; s += o.geometry.attributes.position.array.reduce((a, b) => a + Math.abs(b), 0); } }); assert.ok(Number.isFinite(s)); return n + ':' + s.toFixed(1); }));
+  assert.ok(seen.size >= kinds.length - 1); // preto e vermelho só muda a cor
+});
+test('as duas placas continuam no carro montado para a tela', () => {
+  const car = new Car({ joined: true }); car.apply(DEFAULTS); let n = 0;
+  car.traverse(o => { if (o.isMesh && Array.isArray(o.material) && o.material.includes(car.M.plate)) n++; }); assert.equal(n, 2);
 });

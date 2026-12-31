@@ -42,7 +42,7 @@ export const CATALOG = [
   { id: 'instrumentos', label: 'Instrumentos', view: 'painel', fields: [
     pick('dial', 'Relógios', [['branco', 'Fundo branco', 'os do carro'], ['preto', 'Fundo preto'], ['creme', 'Fundo creme']]),
     color('panel', 'Chapa do painel', [['#eceeed', 'Branca'], ['#1b1d1f', 'Preta'], ['#aeb3b6', 'Alumínio'], ['#6d3d20', 'Madeira'], ['corpo', 'Cor da carroceria']]),
-    pick('steering', 'Volante', [['esporte', 'Esportivo preto', 'o do carro'], ['madeira', 'Madeira e cromo'], ['vermelho', 'Preto e vermelho']]),
+    pick('steering', 'Volante', [['esporte', 'Esportivo preto', 'o do carro'], ['madeira', 'Madeira e cromo'], ['vermelho', 'Preto e vermelho'], ['original', 'Original antigo', 'fino, dois raios'], ['quatro', 'Quatro raios'], ['fundo', 'Cubo fundo', 'raios furados'], ['reto', 'Base reta']]),
   ] },
   { id: 'interior', label: 'Interior', view: 'cima', fields: [
     color('seat', 'Bancos', [['#26282a', 'Preto'], ['#8a5a34', 'Caramelo'], ['#d8cdb8', 'Creme'], ['#8f1f26', 'Vermelho'], ['#28486e', 'Azul']]),

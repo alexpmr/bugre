@@ -59,7 +59,7 @@ export class Car extends THREE.Group {
     M.stripe.color.set(c.stripeColor); M.seat.color.set(c.seat); M.seatSeam.color.set(c.seat).multiplyScalar(.6); M.trim.color.set(c.trim); M.canvas.color.set(c.roofColor); M.canvasSeam.color.set(c.roofColor).multiplyScalar(.75);
     const l = M.seat.color.getHSL({}).l; M.thread.color.set(c.seat).lerp(new THREE.Color(l > .5 ? '#3a3128' : '#f2ead8'), .55); // linha que contrasta com o banco
     M.panel.color.set(c.panel === 'corpo' ? body : c.panel); M.panel.metalness = c.panel === '#aeb3b6' ? .8 : 0;
-    M.grip.color.set(c.steering === 'madeira' ? '#6f3a1c' : '#151617'); M.spoke.color.set({ madeira: '#dfe2e4', vermelho: '#b3202a' }[c.steering] || '#1c1d1f'); M.spoke.metalness = c.steering === 'madeira' ? 1 : .3; M.spoke.roughness = c.steering === 'madeira' ? .15 : .4;
+    M.grip.bumpScale = c.steering === 'madeira' ? 0 : .8; M.grip.roughness = c.steering === 'madeira' ? .25 : .6; M.grip.color.set(c.steering === 'madeira' ? '#6f3a1c' : '#151617'); const shiny = ['madeira', 'fundo'].includes(c.steering); M.spoke.color.set(shiny ? '#dfe2e4' : c.steering === 'vermelho' ? '#b3202a' : '#1c1d1f'); M.spoke.metalness = shiny ? 1 : .3; M.spoke.roughness = shiny ? .18 : .4;
     if (this.dialKey !== c.dial) { this.dialKey = c.dial; for (const [k, m] of Object.entries(M.dials)) { m.map?.dispose(); m.map = dialTexture(k, c.dial); m.needsUpdate = true; } }
     if (this.plateKey !== c.plate) { this.plateKey = c.plate; M.plate.map?.dispose(); M.plate.map = plateTexture(c.plate); M.plate.needsUpdate = true; }
   }

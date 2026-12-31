@@ -271,6 +271,32 @@ export function seats(M) {
   return g;
 }
 
+/** Volante de frente para +Z. Aro, raios e miolo mudam com o modelo. */
+export function steeringWheel(M, kind) {
+  const old = kind === 'original', wood = kind === 'madeira', deep = kind === 'fundo', flat = kind === 'reto', R = old ? .19 : .165, r = old ? .0095 : .0135, back = deep ? -.055 : 0;
+  const rim = (k, z) => around(120, a => { const y = Math.sin(a) * k; return [Math.cos(a) * k, flat ? -.128 * k / .165 + Math.log(1 + Math.exp((y + .128 * k / .165) * 110)) / 110 : y, z]; });
+  const v = group(mesh(metric(tube(rim(R, 0), r, { closed: true, seg: 160, radial: 20 }), .06), M.grip));
+  const hub = group(mesh(lathe([[.052, -.026], [.053, -.014], [.050, -.0115], [.034, -.0115], [.032, -.014]], 48), M.spoke), mesh(lathe([[.033, -.014], [.032, .001], [.029, .0045], [.020, .0065], [0, .007]], 40), M.black), ring(.0235, .0011, .0062, M.chrome), mesh(lathe([[.021, .006], [.019, .0078], [0, .0082]], 32), M.horn));
+  if (!old) hub.add(...around(6, a => mesh(new THREE.CylinderGeometry(.0034, .0034, .004, 6).rotateX(Math.PI / 2), M.chrome, ...polar(.0425, a), -.0105)));
+  hub.position.z = back; v.add(hub);
+  if (wood) v.add(...around(16, a => mesh(new THREE.SphereGeometry(.0028, 10, 8), M.chrome, ...polar(R, a), .013)));
+  else if (old) v.add(...around(30, a => { const d = mesh(new THREE.SphereGeometry(.0075, 12, 8), M.grip, ...polar(R, a), -.0055); return d; }), mesh(tube(Array.from({ length: 33 }, (_, i) => [...polar(.118, Math.PI + i / 32 * Math.PI), -.006]), .0032, { radial: 12 }), M.chrome)); // apoio dos dedos e meio aro da buzina
+  else v.add(stitches(rim(R - .0125, .004), M.thread, { closed: true, step: .009, len: .006, r: .0008 }));
+  const D = Math.PI / 180, angles = { madeira: [0, 180, -90], original: [-8, 188], quatro: [18, 162, -42, -138] }[kind] || [30, 150, -90];
+  for (const d of angles) {
+    const a = d * D, end = flat && d === -90 ? .124 : R - .01, w = old ? .5 : kind === 'quatro' ? .8 : 1;
+    const outline = [[.03, -.017 * w], [end, -.013 * w], [end, .013 * w], [.03, .017 * w]];
+    if (deep) { // raio dobrado: sai do cubo recuado e sobe até o aro
+      const len = Math.hypot(end - .045, -back), sh = shapeOf([[0, -.017], [len, -.013], [len, .013], [0, .017]]);
+      for (const [k, q] of [[.3, .0075], [.52, .0065], [.72, .0055]]) { const h = new THREE.Path(); h.absarc(len * k, 0, q, 0, TAU); sh.holes.push(h); }
+      const m = mesh(extrude(sh, .004, .001), M.spoke, .045, 0, back - .012), arm = group(m); m.rotation.y = -Math.atan2(-back, end - .045); arm.rotation.z = a; v.add(arm); continue;
+    }
+    const sh = shapeOf(outline); if (wood) for (const q of [.075, .1, .125]) { const h = new THREE.Path(); h.absarc(q, 0, .006, 0, TAU); sh.holes.push(h); }
+    const m = mesh(extrude(sh, .004, .001), old ? M.black : M.spoke, 0, 0, -.014); m.rotation.z = a; v.add(m);
+  }
+  return v;
+}
+
 export function dash(M, c) {
   const g = group(), W = .625, rows = [];
   for (let i = 0; i <= 40; i++) { // cobertura preta do painel
@@ -293,23 +319,15 @@ export function dash(M, c) {
   // Porta-luvas aberto
   g.add(mesh(soft(.024, .074, .256, .008), M.trim, .456, .715, .32), mesh(soft(.02, .056, .236, .006), M.under, .4475, .715, .32), mesh(soft(.004, .004, .236, .0018), M.chrome, .443, .686, .32));
   // Volante
-  const v = group();
-  v.add(mesh(metric(new THREE.TorusGeometry(.165, .0135, 22, 120), .06), M.grip), mesh(lathe([[.052, -.026], [.053, -.014], [.050, -.0115], [.034, -.0115], [.032, -.014]], 48), M.spoke), mesh(lathe([[.033, -.014], [.032, .001], [.029, .0045], [.020, .0065], [0, .007]], 40), M.black), ring(.0235, .0011, .0062, M.chrome), mesh(lathe([[.021, .006], [.019, .0078], [0, .0082]], 32), M.horn));
-  v.add(...around(6, a => mesh(new THREE.CylinderGeometry(.0034, .0034, .004, 6).rotateX(Math.PI / 2), M.chrome, ...polar(.0425, a), -.0105)));
-  if (c.steering !== 'madeira') v.add(stitches(around(90, a => [...polar(.1525, a), .004]), M.thread, { closed: true, step: .009, len: .006, r: .0008 }));
-  else v.add(...around(16, a => mesh(new THREE.SphereGeometry(.0028, 10, 8), M.chrome, ...polar(.165, a), .0130)));
-  const deep = c.steering === 'madeira';
-  for (const a of deep ? [0, Math.PI, -Math.PI / 2] : [Math.PI / 6, Math.PI * 5 / 6, -Math.PI / 2]) {
-    const sh = shapeOf([[.03, -.017], [.155, -.013], [.155, .013], [.03, .017]]);
-    if (deep) for (const r of [.075, .1, .125]) { const h = new THREE.Path(); h.absarc(r, 0, .006, 0, TAU); sh.holes.push(h); }
-    const m = mesh(extrude(sh, .004, .001), M.spoke, 0, 0, -.014); m.rotation.z = a; v.add(m);
-  }
+  const v = steeringWheel(M, c.steering);
   v.position.set(.235, .77, -.33); v.rotation.order = 'YXZ'; v.rotation.y = -Math.PI / 2; v.rotation.x = -.42; g.add(v);
-  g.add(mesh(tube([[.25, .76, -.33], [.46, .66, -.33]], .022, { radial: 20 }), M.black), mesh(tube([[.27, .752, -.33], [.31, .733, -.33]], .029, { radial: 24 }), M.black), mesh(tube([[.29, .745, -.33], [.275, .762, -.41], [.262, .772, -.47]], .0045, { radial: 10 }), M.black), mesh(tube([[.2645, .770, -.46], [.258, .775, -.485]], .0075, { radial: 12 }), M.black));
+  g.add(mesh(tube([c.steering === 'fundo' ? [.31, .733, -.33] : [.262, .754, -.33], [.46, .66, -.33]], .022, { radial: 20 }), M.black), mesh(tube([[.315, .731, -.33], [.35, .714, -.33]], .029, { radial: 24 }), M.black), mesh(tube([[.29, .745, -.33], [.275, .762, -.41], [.262, .772, -.47]], .0045, { radial: 10 }), M.black), mesh(tube([[.2645, .770, -.46], [.258, .775, -.485]], .0075, { radial: 12 }), M.black));
   // Câmbio e freio de mão
   const boot = lathe([[.058, 0], [.060, .006], [.052, .010], [.050, .020], [.041, .024], [.040, .036], [.030, .040], [.029, .052], [.019, .056], [.012, .072]], 40).rotateX(-Math.PI / 2); // coifa sanfonada
   g.add(mesh(tube([[.16, .42, 0], [.15, .52, 0], [.12, .60, 0]], .0068, { radial: 16, seg: 24 }), M.chrome), mesh(boot, M.rubber, .158, .408, 0), mesh(new THREE.SphereGeometry(.022, 32, 22), M.knob, .12, .615, 0), mesh(new THREE.CylinderGeometry(.009, .0095, .012, 20), M.chrome, .1235, .594, 0));
-  g.add(mesh(tube([[.0, .41, .02], [-.09, .435, .02], [-.13, .447, .02]], .0075, { radial: 12 }), M.steelDark), mesh(tube([[-.10, .438, .02], [-.21, .470, .02]], .0125, { radial: 18 }), M.grip), mesh(new THREE.CylinderGeometry(.005, .005, .014, 14).rotateZ(Math.PI / 2 - .28), M.chrome, -.218, .4725, .02));
+  // Freio de mão: articulado atrás, com a empunhadura e o botão apontando para a frente
+  g.add(mesh(soft(.09, .03, .034, .006), M.black, -.235, .415, 0), mesh(new THREE.CylinderGeometry(.008, .008, .04, 18).rotateX(Math.PI / 2), M.steelDark, -.235, .424, 0));
+  g.add(mesh(tube([[-.235, .424, 0], [-.15, .438, 0], [-.08, .452, 0]], .0075, { radial: 14 }), M.steelDark), mesh(tube([[-.105, .447, 0], [.03, .474, 0]], .0125, { radial: 20 }), M.grip), mesh(new THREE.SphereGeometry(.0125, 20, 14), M.grip, .03, .474, 0), mesh(new THREE.CylinderGeometry(.005, .005, .016, 16).rotateZ(-Math.PI / 2 + .197), M.chrome, .046, .4772, 0));
   // Pedais com borracha frisada
   for (const [z, h] of [[-.42, .056], [-.34, .056], [-.24, .10]]) {
     const y = .40 + (h - .056) / 2, p = group(mesh(soft(.008, h, .046, .003), M.steelDark), mesh(soft(.008, h - .004, .043, .003), M.rubber, -.006, 0, 0), ...Array.from({ length: Math.round(h / .009) - 1 }, (_, i, l) => mesh(soft(.004, .003, .037, .0014), M.black, -.0108, -h / 2 + .009 * (i + 1), 0)));
