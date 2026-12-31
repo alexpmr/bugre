@@ -1,0 +1,32 @@
+# Monte o seu Bugre
+
+Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, faróis, lanternas, instrumentos, interior, capota e acessórios. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
+
+A carroceria foi modelada a partir de 11 fotos do carro real. As proporções vieram de uma reconstrução por pontos em comum entre as fotos, com a placa de 40 cm como escala. São medidas estimadas (entre-eixos de cerca de 2,26 m), não de trena.
+
+## Rodar
+
+É um site estático, sem etapa de compilação. Sirva a pasta e abra no navegador:
+
+    python -m http.server 8000
+
+O three.js 0.170.0 vem do jsDelivr e as fontes do Google Fonts, então é preciso internet.
+
+## Testes
+
+    npm install
+    npm test
+
+## Onde mexer
+
+| Arquivo | O que tem |
+| --- | --- |
+| `js/catalog.js` | opções, cores, configuração do carro das fotos e pontos de partida |
+| `js/car/parts.js` | rodas, faróis, lanternas, para-choques, painel, capota e acessórios |
+| `js/car/body.js` | carroceria, para-brisa, santantônio e cabine |
+| `js/viewer.js` | câmera, luz e miniaturas |
+| `js/app.js` | interface |
+
+Para criar uma opção, acrescente uma linha em `js/catalog.js` e, se for uma peça nova, a geometria em `js/car/parts.js`.
+
+As fotos originais e a placa verdadeira não estão neste repositório, que é público.
