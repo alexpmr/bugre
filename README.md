@@ -1,6 +1,6 @@
 # Monte o seu Bugre
 
-Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, faroletes, lanternas, instrumentos, interior, retrovisores e capota. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
+Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, faroletes, lanternas, instrumentos, interior, retrovisores, capota e suporte de bicicleta. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
 
 A carroceria foi modelada a partir de 11 fotos do carro real. As proporções vieram de uma reconstrução por pontos em comum entre as fotos, com a placa de 40 cm como escala. São medidas estimadas (entre-eixos de cerca de 2,26 m), não de trena.
 
@@ -26,7 +26,7 @@ O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aume
 | Arquivo | O que tem |
 | --- | --- |
 | `js/catalog.js` | opções, cores, configuração do carro das fotos e pontos de partida |
-| `js/car/parts.js` | rodas, faróis, lanternas, para-choques (fixos), painel, retrovisores e capota |
+| `js/car/parts.js` | rodas, faróis, lanternas, para-choques (fixos), painel, retrovisores, capota e suporte de bicicleta |
 | `js/car/body.js` | carroceria, para-brisa, santantônio e cabine |
 | `js/viewer.js` | câmera, luz e miniaturas |
 | `js/app.js` | interface |
