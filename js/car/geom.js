@@ -117,6 +117,25 @@ export function lathe(pairs, seg = 48) {
   return g.rotateX(Math.PI / 2);
 }
 
+/** Refaz o UV em tamanho real, para a trama de couro, lona e carpete sair igual em qualquer peça. */
+export function metric(geo, size = .1) {
+  if (geo.index === null && !geo.attributes.normal) geo.computeVertexNormals();
+  const P = geo.attributes.position, N = geo.attributes.normal, uv = new Float32Array(P.count * 2);
+  for (let i = 0; i < P.count; i++) {
+    const n = [N.getX(i), N.getY(i), N.getZ(i)].map(Math.abs), p = [P.getX(i), P.getY(i), P.getZ(i)], k = n[1] > n[0] && n[1] > n[2] ? [0, 2] : n[0] > n[2] ? [2, 1] : [0, 1];
+    uv[2 * i] = p[k[0]] / size; uv[2 * i + 1] = p[k[1]] / size;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return geo;
+}
+
+/** Costura: pontos de linha ao longo de um caminho. */
+export function stitches(points, mat, { step = .011, len = .0072, r = .0011, closed = false } = {}) {
+  const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), closed, 'centripetal'), n = Math.max(1, Math.round(c.getLength() / step));
+  const im = new THREE.InstancedMesh(new THREE.CapsuleGeometry(r, len - 2 * r, 2, 5), mat, n), o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n; o.position.copy(c.getPointAt(t)); o.quaternion.setFromUnitVectors(up, c.getTangentAt(t)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
+  im.name = 'Costura'; return im;
+}
+
 export function mesh(geo, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m;
 }

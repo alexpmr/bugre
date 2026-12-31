@@ -1,7 +1,8 @@
 // Carroceria. As medidas vêm da reconstrução feita a partir das fotos do carro real
 // (erro mediano de ~6 px nas fotos; escala dada pela placa de 40 cm).
 import * as THREE from 'three';
-import { curve, smooth, roundPoly, roundPolyPath, geometry, split, grid, tube, mesh, group } from './geom.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { curve, metric, smooth, roundPoly, roundPolyPath, geometry, split, grid, tube, mesh, group } from './geom.js';
 
 export const WHEEL = { front: 1.131, rear: -1.131, y: 0.31, z: 0.785, r: 0.31 };
 export const HEAD = { x: 1.41, y: 0.565, z: 0.565 };
@@ -182,7 +183,12 @@ export function buildBody(M) {
   g.add(mesh(tube(lidPath.map(on), .0032, { seg: 200, radial: 5 }), M.gap));
   g.add(mesh(tube(Array.from({ length: 15 }, (_, i) => { const z = -.482 + i * .964 / 14; const x = tailX(z); return [x, deckY(x, z) + .001, z]; }), .0032, { radial: 5 }), M.gap));
   for (const z of [-.3, .3]) { // dobradiças
-    g.add(mesh(new THREE.BoxGeometry(.11, .012, .028), M.steelDark, -1.285, deckY(-1.285, z) + .012, z));
+    const y = deckY(-1.285, z);
+    for (const [x, w] of [[-1.318, .05], [-1.25, .05]]) { // duas abas parafusadas e o pino no meio
+      g.add(mesh(new RoundedBoxGeometry(w, .005, .034, 3, .002), M.steelDark, x, y + .005, z));
+      for (const d of [-.009, .009]) g.add(mesh(new THREE.SphereGeometry(.0036, 12, 8).scale(1, .6, 1), M.chrome, x, y + .008, z + d));
+    }
+    g.add(mesh(new THREE.CylinderGeometry(.006, .006, .04, 18).rotateX(Math.PI / 2), M.steelDark, -1.285, y + .009, z));
     g.add(mesh(tube([[-1.24, .915, z], [-1.2, .925, z], [-1.14, .922, z * .97]], .004), M.steelDark));
   }
   // Fundo escuro para fechar as caixas de roda e o assoalho
@@ -233,7 +239,7 @@ export function buildWindshield(M) {
     g.add(mesh(new THREE.CylinderGeometry(.013, .016, .03, 14), M.rubber, a[0] + .04, a[1] + .012, a[2]));
   }
   const m = glassPoint(0, .86);
-  const mir = mesh(new THREE.BoxGeometry(.018, .06, .2), M.rubber, m[0] - .085, m[1] - .02, 0); mir.rotation.z = -.15; g.add(mir);
+  const mir = mesh(new RoundedBoxGeometry(.02, .062, .204, 5, .009), M.rubber, m[0] - .085, m[1] - .02, 0); mir.rotation.z = -.15; g.add(mir);
   const face = mesh(new THREE.BoxGeometry(.002, .05, .188), M.mirror, m[0] - .096, m[1] - .021, 0); face.rotation.z = -.15; g.add(face);
   g.add(mesh(tube([[m[0] - .075, m[1], 0], [m[0] - .03, m[1] + .03, 0]], .006), M.rubber));
   return g;
@@ -273,13 +279,14 @@ function rimPath() {
 export function buildTub(M) {
   const g = group(), prof = [[.022, -.004], [.02, .008], [-.02, .016], [-.05, .012], [-.062, -.006], [-.07, -.05], [-.085, null]];
   const R = rimPath().map(([x, y, z, nx, nz]) => prof.map(([o, dy]) => [x + nx * o, dy === null ? .28 : y + dy, z + nz * o]));
-  g.add(mesh(grid(R), M.trim));
+  g.add(mesh(metric(grid(R), .09), M.trim));
   // Parafusos cromados
-  rimPath().filter((p, i) => i % 11 === 5 && Math.abs(p[2]) > .5 && p[0] < .5).forEach(([x, y, z, nx, nz]) => g.add(mesh(new THREE.SphereGeometry(.007, 10, 8), M.chrome, x - nx * .004, y + .013, z - nz * .004)));
-  g.add(mesh(new THREE.BoxGeometry(2.0, .02, 1.34), M.carpet, -.12, .285, 0));
-  g.add(mesh(new THREE.BoxGeometry(.02, .56, 1.3), M.carpet, .75, .54, 0));
-  g.add(mesh(new THREE.BoxGeometry(.32, .26, 1.18), M.carpet, -.9, .42, 0));        // prateleira traseira
-  const tunnel = mesh(new THREE.CylinderGeometry(.09, .11, 1.5, 20, 1, false, 0, Math.PI * 2), M.carpet, -.02, .31, 0);
+  rimPath().filter((p, i) => i % 11 === 5 && Math.abs(p[2]) > .5 && p[0] < .5).forEach(([x, y, z, nx, nz]) => g.add(mesh(new THREE.SphereGeometry(.007, 16, 10), M.chrome, x - nx * .004, y + .013, z - nz * .004)));
+  const soft = (geo, x, y, z) => mesh(metric(geo, .12), M.carpet, x, y, z);
+  g.add(soft(new THREE.BoxGeometry(2.0, .02, 1.34), -.12, .285, 0));
+  g.add(soft(new THREE.BoxGeometry(.02, .56, 1.3), .75, .54, 0));
+  g.add(soft(new RoundedBoxGeometry(.32, .26, 1.18, 4, .03), -.9, .42, 0));        // prateleira traseira
+  const tunnel = soft(new THREE.CylinderGeometry(.09, .11, 1.5, 32, 1, false, 0, Math.PI * 2), -.02, .31, 0);
   tunnel.rotation.z = Math.PI / 2; g.add(tunnel);
   return g;
 }
