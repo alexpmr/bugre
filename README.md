@@ -17,6 +17,10 @@ O three.js 0.170.0 vem do jsDelivr e as fontes do Google Fonts, então é precis
     npm install
     npm test
 
+## Publicar
+
+O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aumente o `v=` de todos os arquivos em `index.html`: a CDN da hospedagem guarda versões antigas por até 7 dias.
+
 ## Onde mexer
 
 | Arquivo | O que tem |

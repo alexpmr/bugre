@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Box3 } from 'three';
 import { CATALOG, DEFAULTS, FIELDS, PRESETS, sanitize, summary } from '../js/catalog.js';
@@ -45,4 +46,10 @@ test('entre-eixos e largura seguem a medição das fotos', () => {
   const car = new Car(); car.apply(DEFAULTS); const s = new Box3().setFromObject(car.slots.body.g);
   assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .08);
   const x = car.slots.wheels.g.children.map(w => w.position.x); assert.ok(Math.abs(Math.max(...x) - Math.min(...x) - 2.262) < .001);
+});
+test('todos os arquivos do site saem com a mesma versão', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), js = new URL('../js/', import.meta.url);
+  const files = readdirSync(js, { recursive: true }).map(f => 'js/' + f.replaceAll('\\', '/')).filter(f => f.endsWith('.js'));
+  const v = html.match(/js\/app\.js\?v=(\d+)/)[1];
+  for (const f of ['css/style.css', ...files]) assert.ok(html.includes(`${f}?v=${v}"`), f);
 });
