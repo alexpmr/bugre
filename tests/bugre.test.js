@@ -32,6 +32,15 @@ test('trocar uma peça não refaz as outras', () => {
   const car = new Car(); car.apply(DEFAULTS); const { body, head, wheels } = car.slots;
   car.apply({ ...DEFAULTS, wheel: 'fuchs' }); assert.equal(car.slots.body, body); assert.equal(car.slots.head, head); assert.notEqual(car.slots.wheels, wheels);
 });
+test('rebaixar desce a carroceria e não as rodas', () => {
+  const car = new Car(), y = s => (car.updateMatrixWorld(true), new Box3().setFromObject(car.slots[s].g).min.y); car.apply(DEFAULTS); const [b, w] = [y('body'), y('wheels')];
+  car.apply({ ...DEFAULTS, drop: '9' }); assert.ok(Math.abs(b - y('body') - .09) < 1e-6); assert.equal(y('wheels'), w); assert.ok(y('body') > .1);
+});
+test('largura do pneu muda só o eixo escolhido', () => {
+  const car = new Car(), width = i => { const b = new Box3().setFromObject(car.slots.wheels.g.children[i]); return b.max.z - b.min.z; }; car.apply(DEFAULTS); const [f, r] = [width(0), width(2)];
+  car.apply({ ...DEFAULTS, tyreR: '255' }); assert.ok(Math.abs(width(0) - f) < 1e-6); assert.ok(Math.abs(width(2) - r - .06) < .002);
+});
+test('partes de fibra não são opção', () => { for (const id of ['bumper', 'hoop', 'body']) assert.ok(!FIELDS.some(f => f.id === id)); });
 test('entre-eixos e largura seguem a medição das fotos', () => {
   const car = new Car(); car.apply(DEFAULTS); const s = new Box3().setFromObject(car.slots.body.g);
   assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .08);
