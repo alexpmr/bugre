@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import { curve, smooth, roundPoly, roundPolyPath, geometry, split, grid, tube, mesh, group } from './geom.js';
 
 export const WHEEL = { front: 1.131, rear: -1.131, y: 0.31, z: 0.785, r: 0.31 };
-export const HEAD = { x: 1.575, y: 0.615, z: 0.565 };
+export const HEAD = { x: 1.41, y: 0.565, z: 0.565 };
 
-const NOSE = 2.02, TAIL = -1.92;
-const halfWidth = curve([[-1.92, .755], [-1.13, .785], [-.4, .76], [.15, .745], [.7, .755], [1.13, .77], [2.02, .765]]);
-const centre = curve([[-1.92, .868], [-1.6, .895], [-1.3, .905], [-1.0, .91], [.7, .85], [.889, .815], [1.3, .72], [1.753, .585], [1.92, .515], [2.02, .465]]);
+const NOSE = 1.855, TAIL = -1.92;
+const halfWidth = curve([[-1.92, .755], [-1.13, .785], [-.4, .76], [.15, .745], [.7, .755], [1.07, .77], [1.855, .765]]);
+const centre = curve([[-1.92, .868], [-1.6, .895], [-1.3, .905], [-1.0, .91], [.7, .85], [.889, .815], [1.2, .72], [1.59, .55], [1.75, .475], [1.855, .425]]);
 export const edge = curve([[-1.92, .846], [-1.6, .876], [-1.1, .892], [-.75, .855], [-.42, .815], [-.31, .775], [-.2, .69], [-.08, .59], [.05, .535], [.2, .52],
-  [.34, .54], [.43, .61], [.49, .72], [.55, .80], [.66, .835], [.85, .835], [1.13, .80], [1.4, .745], [1.6, .67], [1.75, .59], [1.9, .515], [2.02, .465]]);
-const podTop = curve([[.75, .80], [1.0, .815], [1.3, .778], [1.575, .722]]);
+  [.34, .54], [.43, .61], [.49, .72], [.55, .80], [.66, .835], [.85, .835], [1.07, .80], [1.26, .74], [1.43, .65], [1.58, .56], [1.74, .475], [1.855, .425]]);
+const podTop = curve([[.75, .80], [.96, .812], [1.2, .762], [1.41, .672]]);
 
 /** Altura do capô, para-lamas e tampa traseira em um ponto da planta. */
 export function deckY(x, z) {
@@ -24,12 +24,12 @@ export function deckY(x, z) {
     const pod = podTop(x) - .115 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, dz * dz)))) - Math.max(0, Math.abs(dz) - 1) * .2;
     const k = .022, h = Math.max(k - Math.abs(y - pod), 0) / k;
     const top = Math.max(y, pod) + h * h * k / 4;
-    y += (top - y) * smooth(.75, 1.15, x) * (1 - smooth(HEAD.x - .002, HEAD.x + soft, x));
+    y += (top - y) * smooth(.75, 1.07, x) * (1 - smooth(HEAD.x - .002, HEAD.x + soft, x));
   }
   if (x > HEAD.x - .002) {
     // Concha escavada à frente do farol.
     const w = dz > 0 ? 1 - smooth(.6, 1.02, dz) : 1 - smooth(.6, 1.3, -dz);
-    y -= .125 * w * smooth(HEAD.x - .002, HEAD.x + .012, x) * (1 - smooth(1.62, 1.97, x));
+    y -= .17 * w * smooth(HEAD.x - .002, HEAD.x + .012, x) * (1 - smooth(1.46, 1.80, x));
   }
   return y;
 }
@@ -39,10 +39,10 @@ function outline(step) {
   const raw = [];
   const end = (x, x0, x1, n) => Math.pow(Math.max(0, 1 - Math.pow(Math.max(0, (x - x0) / (x1 - x0)), n)), 1 / n);
   const xs = [], K = 1500, nf = 3.2, nr = 4, LR = .13; // LR: quanto a quina traseira avança; o painel entre as quinas é plano
-  for (let i = 0; i <= K; i++) xs.push(NOSE - .82 * (i / K) ** nf);
-  for (let i = 1; i < K; i++) xs.push(1.2 - (1.2 - TAIL - LR) * i / K);
+  for (let i = 0; i <= K; i++) xs.push(NOSE - .75 * (i / K) ** nf);
+  for (let i = 1; i < K; i++) xs.push(1.105 - (1.105 - TAIL - LR) * i / K);
   for (let i = 0; i <= K; i++) xs.push(TAIL + LR * (1 - i / K) ** nr);
-  for (const x of xs) raw.push([x, halfWidth(x) * end(x, 1.2, NOSE, nf) * end(x, TAIL + LR, TAIL, nr)]);
+  for (const x of xs) raw.push([x, halfWidth(x) * end(x, 1.105, NOSE, nf) * end(x, TAIL + LR, TAIL, nr)]);
   const N = raw.length - 1;
   const out = [raw[0]]; let acc = 0;
   for (let i = 1; i <= N; i++) {
@@ -57,8 +57,8 @@ function outline(step) {
   });
 }
 
-const bottom = curve([[-1.92, .385], [-1.5, .37], [-1.42, .34], [-.8, .275], [.8, .27], [1.4, .30], [2.02, .275]]);
-const corner = x => .016 + .06 * smooth(-1.94, -1.5, x) * (1 - .45 * smooth(1.6, 1.98, x));
+const bottom = curve([[-1.92, .325], [-1.5, .30], [-1.4, .295], [-.8, .262], [.8, .255], [1.35, .262], [1.855, .238]]);
+const corner = x => .016 + .06 * smooth(-1.94, -1.5, x) * (1 - .45 * smooth(1.44, 1.82, x));
 
 /** Deslocamento lateral da parede: volume dos para-lamas, vinco e recuo inferior. */
 const sillLine = x => .465 + .036 * (x + .56) / 1.27;
@@ -67,11 +67,11 @@ function sideOut(x, y) {
   const flare = (wx, amp, wide) => { const r = Math.hypot(x - wx, y - .3); return amp * Math.exp(-(((r - .37) / (r < .37 ? .2 : wide)) ** 2)) * smooth(.24, .42, y); };
   o += flare(WHEEL.rear, .02, .085) + flare(WHEEL.front, .022, .11);
   // Aba do para-lama dianteiro: faixa em volta do arco que sai para cobrir o pneu
-  o += .046 * (1 - smooth(.385, .485, Math.hypot(x - 1.125, y - .295))) * smooth(.12, .26, y);
+  o += .046 * (1 - smooth(.385, .485, Math.hypot(x - 1.112, y - .29))) * smooth(.12, .26, y);
   // Sulco lateral: nasce raso junto à roda dianteira, afunda para trás e termina num corte inclinado
   const line = sillLine(x), cut = -.53 - (line - y) * .5;
   o -= (.002 + .03 * smooth(.72, -.5, x)) * (1 - smooth(line - .012, line, y)) * smooth(cut - .008, cut + .026, x) * (1 - smooth(.70, .76, x));
-  o -= .055 * (1 - smooth(.25, .42, y)) * smooth(1.45, 1.7, x);
+  o -= .03 * (1 - smooth(.22, .36, y)) * smooth(1.33, 1.56, x);
   o -= .05 * (1 - smooth(.36, .5, y)) * smooth(-1.5, -1.75, x);
   return o - .012 * (1 - smooth(.27, .4, y));
 }
@@ -81,19 +81,19 @@ const RECESS = .026;
 function tailRecess(o, y, top) {
   if (o.x > -1.6) return 0;
   const r = .085, a = y - top + .03 + r, b = o.z - .722 + r, d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
-  return RECESS * (1 - smooth(-.016, .002, d)) * smooth(.585, .605, y);
+  return RECESS * (1 - smooth(-.016, .002, d)) * smooth(.555, .575, y);
 }
 
 /** Ponto da frente (ou da traseira) na altura y e lateral z, com o giro que o deixa rente à chapa. */
 export function onNose(y, z, off = 0, tail = false) {
-  const s = Math.sign(z) || 1, [h, p] = contour(y, off - (tail && y > .6 ? RECESS : 0), o => tail ? o.x < -1.45 : o.x > 1.2, .012);
+  const s = Math.sign(z) || 1, [h, p] = contour(y, off - (tail && y > .6 ? RECESS : 0), o => tail ? o.x < -1.45 : o.x > 1.105, .012);
   const o = h.reduce((a, b) => Math.abs(b.z - Math.abs(z)) < Math.abs(a.z - Math.abs(z)) ? b : a);
   return { pos: p(o, s), turn: -s * Math.atan2(o.nz, o.nx) };
 }
 
 /** Leva (u, v, d) à quina da frente: u segue o contorno de fora para dentro, v é a altura e d o quanto sai da chapa. */
 export function onCorner(side, y, zOut) {
-  const [h, p] = contour(y, 0, o => o.x > 1.45 && o.z <= zOut + .03, .012), len = []; let at = 0;
+  const [h, p] = contour(y, 0, o => o.x > 1.3 && o.z <= zOut + .03, .012), len = []; let at = 0;
   const pts = h.map(o => { const q = p(o, 1); return [q[0], q[2], o.nx, o.nz]; }).reverse();
   pts.forEach((q, i) => len.push(i ? at += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1]) : 0));
   const start = len[pts.findIndex(q => q[1] <= zOut)];
@@ -117,7 +117,7 @@ export function contour(y, off, filter, step = .03) {
   return [half, p];
 }
 
-const HOOD = [[.862, -.43], [1.753, -.365], [1.753, .365], [.862, .43]];
+const HOOD = [[.862, -.43], [1.635, -.36], [1.635, .36], [.862, .43]];
 const LID = [[-2.1, -.5], [-1.275, -.43], [-1.275, .43], [-2.1, .5]];
 export const EXH = { y: .378, z: .43, r: .062 };
 const cowlX = z => .80 - .17 * (z / .66) ** 2;
@@ -151,7 +151,7 @@ export function buildBody(M) {
     }
   }
   let shell = geometry(pos, idx);
-  for (const wx of [1.125, -1.105]) shell = split(shell, (x, y) => Math.hypot(x - wx, y - .295) - .352)[0];
+  for (const [wx, r] of [[1.112, .343], [-1.09, .352]]) shell = split(shell, (x, y) => Math.hypot(x - wx, y - .29) - r)[0];
   // Sulco na fibra por onde sai cada escapamento
   shell = split(shell, (x, y, z) => x < -1.6 ? Math.hypot(Math.abs(z) - EXH.z, y - EXH.y) - EXH.r : 1)[0];
   // Abertura da cabine
@@ -198,7 +198,7 @@ export function buildBody(M) {
 }
 
 // ---- Para-brisa ----------------------------------------------------------
-const glassL = t => [.634 - .369 * t, .822 + .325 * t, .662 - .087 * t];
+const glassL = t => [.634 - .40 * t, .822 + .325 * t, .662 - .087 * t];
 export function glassPoint(u, t) { // u de -1 a 1, t de 0 (base) a 1 (topo)
   const [x, y, z] = glassL(t), bow = 1 - u * u;
   return [x + bow * (.145 - .075 * t), y + bow * (.022 + .035 * t), z * u];
@@ -211,7 +211,7 @@ export function buildWindshield(M) {
   const path = loop.flatMap((a, i) => { const b = loop[(i + 1) % loop.length], k = Math.hypot(a[0] - b[0], a[1] - b[1]) > .3 ? 8 : 1; return Array.from({ length: k }, (_, j) => glassPoint(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k)); });
   g.add(mesh(tube(path, .013, { closed: true, seg: 220 }), M.rubber));
   // Colunas: superfície entre o vidro e a linha preta da cabine
-  const back = curve([[0, .50], [.12, .485], [.35, .40], [.7, .285], [1, .195]]);
+  const back = curve([[0, .50], [.12, .485], [.35, .40], [.7, .285], [1, .165]]);
   for (const s of [-1, 1]) {
     const R = [];
     for (let i = 0; i <= 20; i++) {
@@ -240,12 +240,12 @@ export function buildWindshield(M) {
 }
 
 // ---- Santantônio e acabamento preto da cabine ----------------------------
-export const hoopFront = curve([[.80, -.355], [1.0, -.42], [1.15, -.475], [1.2, -.49], [1.23, -.50]]);
+export const hoopFront = curve([[.80, -.355], [1.0, -.42], [1.15, -.45], [1.2, -.465], [1.23, -.472]]);
 export function buildHoop(M) {
   const path = [[.712, .80], [.700, .88], [.683, .97], [.663, 1.06], [.640, 1.13], [.60, 1.178], [.53, 1.200], [.36, 1.213], [.18, 1.220], [0, 1.223]];
   const full = [...path, ...path.slice(0, -1).reverse().map(([z, y]) => [-z, y])];
   const c = new THREE.CatmullRomCurve3(full.map(([z, y]) => new THREE.Vector3(0, y, z)), false, 'centripetal');
-  const xr = curve([[.80, -1.07], [.885, -.98], [.92, -.78], [1.0, -.685], [1.08, -.652], [1.15, -.655], [1.2, -.67], [1.23, -.68]]);
+  const xr = curve([[.80, -1.07], [.885, -.98], [.92, -.79], [1.0, -.675], [1.08, -.622], [1.15, -.603], [1.2, -.597], [1.23, -.595]]);
   const N = 120, faces = [[], [], [], []];
   for (let i = 0; i <= N; i++) {
     const p = c.getPointAt(i / N), t = c.getTangentAt(i / N), ny = -t.z, nz = t.y, h = .02;

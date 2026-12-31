@@ -169,10 +169,10 @@ export function bumpers(M) { // de fibra, junto da carroceria: não é opção
   const band = (y, f, taper) => {
     const [half, p] = contour(y, 0, f), [r, l] = run(half), pts = [...r.map(o => [o, 1]), ...l.map(o => [o, -1])].filter((q, i, a) => !i || q[0] !== a[i - 1][0] || Math.abs(q[0].z) > 1e-6);
     const prof = [[-.02, -.036], [.012, -.036], [.03, -.024], [.034, -.004], [.026, .003], [.034, .010], [.03, .028], [.012, .038], [-.02, .038]];
-    return pts.map(([o, s], i) => { const a = p(o, s), e = taper ? Math.min(1, .55 + .45 * Math.min(i, pts.length - 1 - i) / 3) : 1; return prof.map(([d, h]) => [a[0] + o.nx * d * e, y + h * e, a[2] + s * o.nz * d * e]); });
+    return pts.map(([o, s], i) => { const a = p(o, s), e = taper ? Math.min(1, .55 + .45 * Math.min(i, pts.length - 1 - i) / 3) : 1; return prof.map(([d, h]) => [a[0] + o.nx * d * e, y + h * e * 1.15, a[2] + s * o.nz * d * e]); });
   };
-  const front = o => o.x > 1.49, rear = o => o.x < -1.47;
-  for (const [y, f] of [[.435, front], [.54, rear]]) { const r = band(y, f, true); g.add(mesh(grid(r, { flip: y < .5 }), M.bumper)); }
+  const front = o => o.x > 1.38, rear = o => o.x < -1.47;
+  for (const [y, f] of [[.39, front], [.512, rear]]) { const r = band(y, f, true); g.add(mesh(grid(r, { flip: y < .5 }), M.bumper)); }
   return g;
 }
 /** Luzes sob o para-choque dianteiro, sempre as mesmas: farolete laranja da Variant, abaulado na quina, e a lanterna retangular ao lado da placa. */
@@ -188,17 +188,17 @@ export function smallLamps(M) {
     return mesh(grid(rows), m);
   };
   for (const s of [1, -1]) {
-    const put = onCorner(s, .374, .68), lens = pad(put, .004, .206, .0185, .002, .020, M.lampAmber); lens.name = 'Farolete';
+    const put = onCorner(s, .324, .68), lens = pad(put, .004, .206, .0185, .002, .020, M.lampAmber); lens.name = 'Farolete';
     g.add(pad(put, 0, .21, .022, -.006, .005, M.black), lens);
     for (const v of [-.008, 0, .008]) g.add(mesh(tube(Array.from({ length: 9 }, (_, i) => put(.03 + .02 * i, v * (.8 + .025 * i), .0195 - Math.abs(v) * .12)), .0008, { seg: 24, radial: 4 }), M.lampAmber));
-    for (const [geo, mat, off] of [[new THREE.BoxGeometry(.03, .064, .15), M.black, -.004], [new THREE.BoxGeometry(.012, .046, .13), M.lampFog, .008]]) { const { pos, turn } = onNose(.35, s * .31, off), m = mesh(geo, mat, ...pos); m.rotation.y = turn; g.add(m); }
+    for (const [geo, mat, off] of [[new THREE.BoxGeometry(.03, .064, .15), M.black, -.004], [new THREE.BoxGeometry(.012, .046, .13), M.lampFog, .008]]) { const { pos, turn } = onNose(.30, s * .31, off), m = mesh(geo, mat, ...pos); m.rotation.y = turn; g.add(m); }
   }
   return g;
 }
 export function plates(M) {
   const g = group(), geo = () => new THREE.BoxGeometry(.4, .13, .006);
-  const f = mesh(geo(), [M.white, M.white, M.white, M.white, M.plate, M.white], 2.052, .315, 0); f.rotation.y = Math.PI / 2;
-  const r = mesh(geo(), [M.white, M.white, M.white, M.white, M.plate, M.white], -1.952, .44, 0); r.rotation.y = -Math.PI / 2;
+  const f = mesh(geo(), [M.white, M.white, M.white, M.white, M.plate, M.white], 1.89, .268, 0); f.rotation.y = Math.PI / 2;
+  const r = mesh(geo(), [M.white, M.white, M.white, M.white, M.plate, M.white], -1.952, .41, 0); r.rotation.y = -Math.PI / 2;
   g.add(f, r); return g;
 }
 
@@ -314,7 +314,7 @@ export function roof(M, c) {
 /** Ponteiras dos dois escapamentos, saindo pelos sulcos da fibra. */
 export function exhaust(M, c) {
   const r = { fina: .023, media: .034, grossa: .047 }[c.pipe], m = { aco: M.steelDark, preto: M.black, cromado: M.chrome }[c.pipeFinish], g = group();
-  for (const s of [1, -1]) { const e = mesh(lathe([[r - .004, 0], [r - .004, .196], [r - .002, .2], [r, .197], [r, 0]]), m, -1.755, .378 - Math.max(0, r - .034) * .4, s * EXH.z); e.rotation.y = -Math.PI / 2; g.add(e, mesh(new THREE.CircleGeometry(r - .003, 24).rotateY(-Math.PI / 2), M.under, -1.80, e.position.y, s * EXH.z)); }
+  for (const s of [1, -1]) { const e = mesh(lathe([[r - .004, 0], [r - .004, .196], [r - .002, .2], [r, .197], [r, 0]]), m, -1.80, .378 - Math.max(0, r - .034) * .4, s * EXH.z); e.rotation.y = -Math.PI / 2; g.add(e, mesh(new THREE.CircleGeometry(r - .003, 24).rotateY(-Math.PI / 2), M.under, -1.845, e.position.y, s * EXH.z)); }
   return g;
 }
 
@@ -325,7 +325,7 @@ export function rack(M, c) {
   const R = .37, hubR = [-.80, Y + .006 + R, 0], hubF = [.32, Y + .006 + R, 0], bb = [-.36, Y + .006 + R - .05, 0];
   // Trilho em U, com pés nos dois apoios
   g.add(box(1.42, .008, .062, M.black, -.25, Y, 0)); for (const s of [1, -1]) g.add(box(1.42, .026, .006, M.black, -.25, Y + .012, s * .031));
-  for (const [x, y0] of [[.30, 1.222], [-.575, 1.238]]) { g.add(box(.07, Y - y0, .05, M.black, x, (Y + y0) / 2, 0), box(.09, .014, .16, M.rubber, x, y0 + .006, 0)); for (const s of [1, -1]) g.add(mesh(new THREE.CylinderGeometry(.009, .009, .018, 6), M.chrome, x, y0 + .02, s * .06)); }
+  for (const [x, y0] of [[.27, 1.222], [-.575, 1.238]]) { g.add(box(.07, Y - y0, .05, M.black, x, (Y + y0) / 2, 0), box(.09, .014, .16, M.rubber, x, y0 + .006, 0)); for (const s of [1, -1]) g.add(mesh(new THREE.CylinderGeometry(.009, .009, .018, 6), M.chrome, x, y0 + .02, s * .06)); }
   // Braço que segura o quadro e cintas das rodas
   const arm = [[.20, Y + .01, .055], [-.02, Y + .30, .055], [-.155, Y + .475, .05]];
   g.add(bar(arm, .014, M.black), mesh(new THREE.CylinderGeometry(.018, .018, .09, 20).rotateX(Math.PI / 2), M.steelDark, .20, Y + .014, .035), box(.075, .06, .085, M.black, -.165, Y + .485, .012), mesh(new THREE.CylinderGeometry(.02, .02, .03, 20).rotateX(Math.PI / 2), M.knob, -.165, Y + .485, .07));
@@ -357,11 +357,11 @@ export function rack(M, c) {
 export function extras(M, c) {
   const g = group();
   const lamp = (r, x, y, z) => { const l = group(mesh(lathe([[0, -.06], [r * .7, -.05], [r, -.01], [r * 1.05, .004], [r * .95, .01]]), M.black), mesh(lathe([[r * .95, .004], [r * .6, .012], [0, .015]]), M.lampFog)); l.position.set(x, y, z); l.rotation.y = Math.PI / 2; return l; };
-  if (c.aux === 'milha') for (const s of [1, -1]) { g.add(lamp(.075, 2.06, .565, s * .22), mesh(tube([[2.03, .47, s * .22], [2.03, .52, s * .22]], .009), M.black)); }
+  if (c.aux === 'milha') for (const s of [1, -1]) { g.add(lamp(.075, 1.895, .52, s * .22), mesh(tube([[1.865, .42, s * .22], [1.865, .475, s * .22]], .009), M.black)); }
   if (c.aux === 'santo') { const y = c.roof === 'sem' ? 1.31 : 1.335; for (const z of [-.39, -.13, .13, .39]) g.add(lamp(.075, -.5, y, z), mesh(tube([[-.54, y - .1, z], [-.54, y - .05, z]], .009), M.black)); }
   if (c.aux === 'barra') { const y = c.roof === 'sem' ? 1.262 : 1.288; g.add(mesh(new THREE.BoxGeometry(.06, .05, .9), M.black, -.52, y, 0), mesh(new THREE.BoxGeometry(.006, .036, .87), M.lampWhite, -.488, y, 0)); }
   if (c.stripe !== 'sem') {
-    const strip = (z0, z1) => { for (const [a, b] of [[2.0, .80], [-1.085, -1.9]]) { const rows = []; for (let i = 0; i <= 90; i++) { const x = a + (b - a) * i / 90; rows.push(Array.from({ length: 7 }, (_, j) => { const z = z0 + (z1 - z0) * j / 6; return [x, deckY(x, z) + .0022, z]; })); } g.add(mesh(grid(rows, { flip: false }), M.stripe)); } };
+    const strip = (z0, z1) => { for (const [a, b] of [[1.835, .80], [-1.085, -1.9]]) { const rows = []; for (let i = 0; i <= 90; i++) { const x = a + (b - a) * i / 90; rows.push(Array.from({ length: 7 }, (_, j) => { const z = z0 + (z1 - z0) * j / 6; return [x, deckY(x, z) + .0022, z]; })); } g.add(mesh(grid(rows, { flip: false }), M.stripe)); } };
     if (c.stripe === 'dupla') { strip(-.17, -.04); strip(.04, .17); }
     if (c.stripe === 'central') strip(-.14, .14);
     if (c.stripe === 'lateral') for (const s of [1, -1]) {
