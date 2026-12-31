@@ -5,6 +5,7 @@ import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, DEFAULTS, FIELDS, PRESETS, sanitize, summary } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
+import { deckY } from '../js/car/body.js';
 
 test('toda opção padrão existe no catálogo', () => {
   assert.deepEqual(Object.keys(DEFAULTS).sort(), FIELDS.map(f => f.id).sort());
@@ -52,11 +53,37 @@ test('controle deslizante aceita só valores do intervalo e lê o rebaixamento a
   assert.equal(sanitize({ dropF: '99' }).dropF, '9'); assert.equal(sanitize({ trackR: '-999' }).trackR, '-30'); assert.equal(sanitize({ trackR: '12' }).trackR, '10'); assert.equal(sanitize({ dropF: 'x' }).dropF, '0'); assert.equal(sanitize({ dropF: '' }).dropF, '0');
   const old = sanitize({ drop: '6' }); assert.equal(old.dropF + old.dropR, '66');
 });
-test('lanterna da Kombi fica na quina, curva, com a ré para o centro', () => {
-  const car = new Car(); car.apply(DEFAULTS); const t = car.slots.tail.g.children[0], b = new Box3().setFromObject(t);
-  assert.ok(b.max.z > .69 && b.max.z < .76, `${b.max.z}`); assert.ok(b.max.x - b.min.x > .08, 'acompanha a curva');
-  const z = m => { const q = new Box3(); t.children.filter(o => o.material === m).forEach(o => q.union(new Box3().setFromObject(o))); return q; };
-  assert.ok(z(car.M.lampAmber).min.z > z(car.M.lampRed).max.z - .01); assert.ok(z(car.M.lampClear).min.z < z(car.M.lampRed).min.z);
+test('lanterna da Kombi é plana, com o âmbar para fora e a ré para o centro', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
+  car.slots.tail.g.children.forEach((t, i) => {
+    const s = i ? -1 : 1, z = m => { const q = new Box3(); t.children.filter(o => o.material === m && !o.isInstancedMesh).forEach(o => q.union(new Box3().setFromObject(o))); return (q.min.z + q.max.z) / 2 * s; };
+    assert.ok(z(car.M.lampAmber) > z(car.M.lampRed) && z(car.M.lampRed) > z(car.M.lampClear));
+    const local = new Box3(); t.children.forEach(o => { o.geometry.computeBoundingBox(); if (!o.isInstancedMesh) local.union(o.geometry.boundingBox.clone().translate(o.position)); }); assert.ok(local.max.z - local.min.z < .05, 'plana');
+    const face = new Vector3(0, 0, 1).transformDirection(t.matrixWorld); assert.ok(face.x < -.95, `voltada para trás: ${face.x}`);
+  });
+});
+test('farolete laranja é fixo, fica na quina e acompanha a curva', () => {
+  assert.ok(!FIELDS.some(f => f.id === 'small')); assert.deepEqual(sanitize({ small: 'redondo' }), DEFAULTS);
+  const car = new Car(); car.apply(DEFAULTS); const l = car.slots.small.g.children.filter(o => o.name === 'Farolete'); assert.equal(l.length, 2);
+  const b = new Box3().setFromObject(l[0]); assert.ok(b.max.z > .65 && b.max.x - b.min.x > .06 && b.max.y < .40, JSON.stringify(b));
+});
+test('teto da capota é reto do para-brisa ao santantônio e a lona passa à frente do arco', () => {
+  const car = new Car(); car.apply({ ...DEFAULTS, roof: 'completa' }); const g = car.slots.roof.g, e = g.children.filter(o => o.name === 'Borda do teto'); assert.equal(e.length, 2);
+  for (const o of e) { const c = o.geometry.parameters.path, a = c.getPoint(0), b = c.getPoint(1); for (let t = 0; t <= 1; t += .1) { const p = c.getPoint(t), k = (p.x - a.x) / (b.x - a.x); assert.ok(Math.abs(a.y + (b.y - a.y) * k - p.y) < .002, `barriga em ${t}`); } }
+  const cloth = new Box3().setFromObject(g), hoop = new Box3().setFromObject(car.slots.hoop.g); assert.ok(cloth.min.x < hoop.min.x);
+});
+test('para-lamas cobrem os pneus de fábrica', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
+  const w = car.slots.wheels.g, body = car.slots.body.g.children[0].geometry.attributes.position;
+  for (const wx of [1.131, -1.131]) {
+    let tyre = 0, arch = 0; const v = new Vector3();
+    w.traverse(o => { if (o.material === car.M.tyre && !o.isInstancedMesh) { const b = new Box3().setFromObject(o); if (Math.abs((b.min.x + b.max.x) / 2 - wx) < .1) tyre = Math.max(tyre, b.max.z); } });
+    for (let i = 0; i < body.count; i++) { v.fromBufferAttribute(body, i); if (Math.abs(Math.hypot(v.x - wx, v.y - .3) - .37) < .03 && v.y > .5) arch = Math.max(arch, v.z); }
+    assert.ok(tyre > .7 && arch > tyre + (wx > 0 ? .02 : 0), `${wx}: pneu ${tyre}, para-lama ${arch}`);
+  }
+});
+test('tampa traseira cai para os lados sem afundar', () => {
+  for (const x of [-1.3, -1.5, -1.7, -1.85]) { let last = Infinity, slope = 0; for (let z = 0; z <= .72; z += .04) { const y = deckY(x, z); assert.ok(y <= last + 1e-9, `${x} ${z}`); if (z && z < .66) { assert.ok(last - y >= slope - 1e-3, `côncava em ${x} ${z}`); slope = last - y; } last = y; } }
 });
 test('ponteira muda de grossura sem mexer na carroceria', () => {
   const car = new Car(), w = () => { const b = new Box3().setFromObject(car.slots.exhaust.g.children[0]); return b.max.z - b.min.z; }; car.apply(DEFAULTS); const m = w(), body = car.slots.body;
@@ -94,4 +121,33 @@ test('todos os arquivos do site saem com a mesma versão', () => {
   const files = readdirSync(js, { recursive: true }).map(f => 'js/' + f.replaceAll('\\', '/')).filter(f => f.endsWith('.js'));
   const v = html.match(/js\/app\.js\?v=(\d+)/)[1];
   for (const f of ['css/style.css', ...files]) assert.ok(html.includes(`${f}?v=${v}"`), f);
+});
+
+test('bancos têm costura, couro em escala real e peso que cabe no celular', () => {
+  const car = new Car(); car.apply(DEFAULTS); let seams = 0, tris = 0;
+  car.traverse(o => { if (!o.isMesh) return; if (o.name === 'Costura') seams++; const g = o.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); assert.ok(g.attributes.position.array.every(Number.isFinite), o.name || 'malha com número inválido'); });
+  assert.ok(seams > 20, `só ${seams} costuras`); assert.ok(tris < 1.2e6, `${Math.round(tris)} triângulos`);
+});
+
+test('juntar peças por material mantém o tamanho e a orientação do carro', () => {
+  const whole = joined => { const c = new Car({ joined }); c.apply({ ...DEFAULTS, roof: 'completa', wheel: 'gaucha' }); c.updateMatrixWorld(true); let n = 0, tris = 0, vol = 0, reach = 0; const a = new Vector3(), b = new Vector3(), d = new Vector3();
+    c.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; n++; const { index, attributes: { position: p } } = o.geometry, len = index ? index.count : p.count; tris += len / 3;
+      for (let i = 0; i < len; i += 3) { const [x, y, z] = [a, b, d].map((v, k) => v.fromBufferAttribute(p, index ? index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld)); reach += (x.distanceTo(new Vector3(3, 2, 5)) + y.x * y.z) / 1e4; vol += x.dot(y.clone().cross(z)) * Math.sign(o.matrixWorld.determinant()) / 6; } });
+    return { n, tris, vol, reach, box: new Box3().setFromObject(c) }; };
+  const p = whole(false), q = whole(true);
+  assert.equal(q.tris, p.tris); assert.ok(q.n < p.n / 3, `${p.n} -> ${q.n}`); assert.ok(Math.abs(p.vol - q.vol) < 1e-3, `${p.vol} ${q.vol}`);
+  assert.ok(Math.abs(p.reach - q.reach) < .01, `peças fora do lugar: ${p.reach} ${q.reach}`);
+  for (const k of ['min', 'max']) assert.ok(p.box[k].distanceTo(q.box[k]) < .002);
+});
+
+test('freio de mão aponta para a frente e cada volante monta sem erro', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const grip = []; car.traverse(o => { if (o.material === car.M.grip) { const b = new Box3().setFromObject(o); if (Math.abs(b.min.z) < .03 && Math.abs(b.max.z) < .03) grip.push(b); } });
+  const lever = grip.reduce((a, b) => a.union(b), new Box3()); assert.ok(lever.max.x > 0 && lever.min.x > -.13 && lever.max.x < .1, JSON.stringify(lever));
+  const kinds = FIELDS.find(f => f.id === 'steering').options.map(o => o.v); assert.ok(kinds.length >= 6);
+  const seen = new Set(kinds.map(steering => { car.apply({ ...DEFAULTS, steering }); let n = 0, s = 0; car.slots.dash.g.traverse(o => { if (o.isMesh) { n++; s += o.geometry.attributes.position.array.reduce((a, b) => a + Math.abs(b), 0); } }); assert.ok(Number.isFinite(s)); return n + ':' + s.toFixed(1); }));
+  assert.ok(seen.size >= kinds.length - 1); // preto e vermelho só muda a cor
+});
+test('as duas placas continuam no carro montado para a tela', () => {
+  const car = new Car({ joined: true }); car.apply(DEFAULTS); let n = 0;
+  car.traverse(o => { if (o.isMesh && Array.isArray(o.material) && o.material.includes(car.M.plate)) n++; }); assert.equal(n, 2);
 });
