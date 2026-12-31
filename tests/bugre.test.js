@@ -28,6 +28,7 @@ test('todas as opções geram geometria finita e dentro do tamanho do carro', ()
   };
   car.apply(DEFAULTS); check('padrão');
   for (const f of FIELDS.filter(f => f.type === 'pick')) for (const o of f.options) { car.apply({ ...DEFAULTS, [f.id]: o.v }); check(`${f.id}=${o.v}`); }
+  for (const f of FIELDS.filter(f => f.type === 'range')) for (const v of [f.min, f.max]) { car.apply({ ...DEFAULTS, [f.id]: String(v) }); check(`${f.id}=${v}`); }
 });
 test('trocar uma peça não refaz as outras', () => {
   const car = new Car(); car.apply(DEFAULTS); const { body, head, wheels } = car.slots;
@@ -35,7 +36,32 @@ test('trocar uma peça não refaz as outras', () => {
 });
 test('rebaixar desce a carroceria e não as rodas', () => {
   const car = new Car(), y = s => (car.updateMatrixWorld(true), new Box3().setFromObject(car.slots[s].g).min.y); car.apply(DEFAULTS); const [b, w] = [y('body'), y('wheels')];
-  car.apply({ ...DEFAULTS, drop: '9' }); assert.ok(Math.abs(b - y('body') - .09) < 1e-6); assert.equal(y('wheels'), w); assert.ok(y('body') > .1);
+  car.apply({ ...DEFAULTS, dropF: '9', dropR: '9' }); assert.ok(Math.abs(b - y('body') - .09) < 1e-6); assert.equal(y('wheels'), w); assert.ok(y('body') > .1);
+});
+test('rebaixar só a frente inclina a carroceria e mantém o eixo de trás', () => {
+  const car = new Car(); car.apply({ ...DEFAULTS, dropF: '6' }); car.updateMatrixWorld(true);
+  const y = x => new Vector3(x, 0, 0).applyMatrix4(car.shell.matrixWorld).y; assert.ok(Math.abs(y(1.131) + .06) < 1e-3); assert.ok(Math.abs(y(-1.131)) < 1e-3);
+});
+test('distância lateral move só o eixo escolhido, e a gaúcha já sai mais', () => {
+  const car = new Car(), z = i => car.slots.wheels.g.children[i].position.z; car.apply(DEFAULTS); const [f, r, l] = [z(0), z(2), z(1)];
+  car.apply({ ...DEFAULTS, trackF: '50' }); assert.ok(Math.abs(z(0) - f - .05) < 1e-9 && Math.abs(z(1) - l + .05) < 1e-9); assert.equal(z(2), r);
+  car.apply({ ...DEFAULTS, trackF: '-20' }); assert.ok(Math.abs(z(0) - f + .02) < 1e-9);
+  car.apply({ ...DEFAULTS, wheel: 'gaucha' }); assert.ok(Math.abs(z(0) - f - .025) < 1e-9);
+});
+test('controle deslizante aceita só valores do intervalo e lê o rebaixamento antigo', () => {
+  assert.equal(sanitize({ dropF: '99' }).dropF, '9'); assert.equal(sanitize({ trackR: '-999' }).trackR, '-30'); assert.equal(sanitize({ trackR: '12' }).trackR, '10'); assert.equal(sanitize({ dropF: 'x' }).dropF, '0'); assert.equal(sanitize({ dropF: '' }).dropF, '0');
+  const old = sanitize({ drop: '6' }); assert.equal(old.dropF + old.dropR, '66');
+});
+test('lanterna da Kombi fica na quina, curva, com a ré para o centro', () => {
+  const car = new Car(); car.apply(DEFAULTS); const t = car.slots.tail.g.children[0], b = new Box3().setFromObject(t);
+  assert.ok(b.max.z > .69 && b.max.z < .76, `${b.max.z}`); assert.ok(b.max.x - b.min.x > .08, 'acompanha a curva');
+  const z = m => { const q = new Box3(); t.children.filter(o => o.material === m).forEach(o => q.union(new Box3().setFromObject(o))); return q; };
+  assert.ok(z(car.M.lampAmber).min.z > z(car.M.lampRed).max.z - .01); assert.ok(z(car.M.lampClear).min.z < z(car.M.lampRed).min.z);
+});
+test('ponteira muda de grossura sem mexer na carroceria', () => {
+  const car = new Car(), w = () => { const b = new Box3().setFromObject(car.slots.exhaust.g.children[0]); return b.max.z - b.min.z; }; car.apply(DEFAULTS); const m = w(), body = car.slots.body;
+  car.apply({ ...DEFAULTS, pipe: 'grossa', pipeFinish: 'cromado' }); assert.ok(w() > m); assert.equal(car.slots.body, body); assert.equal(car.slots.exhaust.g.children[0].material, car.M.chrome);
+  car.apply({ ...DEFAULTS, pipe: 'fina' }); assert.ok(w() < m);
 });
 test('largura do pneu muda só o eixo escolhido', () => {
   const car = new Car(), width = i => { const b = new Box3().setFromObject(car.slots.wheels.g.children[i]); return b.max.z - b.min.z; }; car.apply(DEFAULTS); const [f, r] = [width(0), width(2)];

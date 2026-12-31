@@ -1,6 +1,6 @@
 # Monte o seu Bugre
 
-Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, faroletes, lanternas, instrumentos, interior, retrovisores, capota e suporte de bicicleta. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
+Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, faroletes, lanternas, instrumentos, interior, retrovisores, capota, ponteiras de escapamento e suporte de bicicleta. Regula também a altura e a distância lateral das rodas por eixo. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
 
 A carroceria foi modelada a partir de 11 fotos do carro real. As proporções vieram de uma reconstrução por pontos em comum entre as fotos, com a placa de 40 cm como escala. São medidas estimadas (entre-eixos de cerca de 2,26 m), não de trena.
 
