@@ -44,6 +44,16 @@ test('bolha do farol: opcional, fecha o rebaixo por cima de qualquer farol, sem 
   assert.equal(car.slots.body, body, 'a carroceria não é refeita'); assert.notDeepEqual(voxels(car, tunnel(.05)), before);
   car.apply({ ...DEFAULTS, cover: 'preto' }); assert.equal(car.slots.cover.g.children[1].material, car.M.rubber); const b = new Box3().setFromObject(car.slots.cover.g); assert.ok(b.max.z < .78 && b.max.x < 1.9 && Math.abs(b.max.z + b.min.z) < 1e-6);
 });
+test('banco: concha por padrão, cabe na cabine, e formato, forro, costura e linha mudam só o banco', () => {
+  const car = new Car(), box = () => (car.updateMatrixWorld(true), new Box3().setFromObject(car.slots.seats.g)); car.apply(DEFAULTS); assert.equal(DEFAULTS.seatKind, 'concha'); const { body, dash } = car.slots, M = car.M;
+  for (const seatKind of ['concha', 'encosto']) for (const seatSew of ['deitados', 'empe', 'losango', 'liso']) {
+    car.apply({ ...DEFAULTS, seatKind, seatSew }); const b = box(), at = seatKind + ' ' + seatSew; assert.ok(b.max.z < .62 && Math.abs(b.max.z + b.min.z) < 1e-6 && b.min.y > .28 && b.max.y < 1.13 && b.max.x < .27, at);
+    let pad = 0; car.slots.seats.g.traverse(o => { if (o.material === M.seatIn) pad++; }); assert.ok(pad >= 2, at + ' tem forro próprio');
+  }
+  car.apply({ ...DEFAULTS, seat: '#8f1f26' }); assert.equal(M.seatIn.color.getHexString(), '8f1f26', 'miolo igual ao banco'); const { seats } = car.slots;
+  car.apply({ ...DEFAULTS, seatIn: '#d8cdb8', seatMat: 'veludo', seatThread: '#c4161d' }); assert.equal(M.seatIn.color.getHexString(), 'd8cdb8'); assert.equal(M.seat.color.getHexString(), '26282a'); assert.equal(M.thread.color.getHexString(), 'c4161d'); assert.equal(M.seatIn.roughness, 1);
+  assert.equal(car.slots.seats, seats, 'cor e material não refazem a peça'); assert.equal(car.slots.body, body); assert.equal(car.slots.dash, dash);
+});
 test('trocar uma peça não refaz as outras', () => {
   const car = new Car(); car.apply(DEFAULTS); const { body, head, wheels } = car.slots;
   car.apply({ ...DEFAULTS, wheel: 'fuchs' }); assert.equal(car.slots.body, body); assert.equal(car.slots.head, head); assert.notEqual(car.slots.wheels, wheels);
