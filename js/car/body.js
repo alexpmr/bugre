@@ -203,14 +203,16 @@ export function buildBody(M) {
   const slot = [-.040, -.060].map(h => Array.from({ length: 41 }, (_, i) => { const z = (i / 20 - 1) * (LIP - .03), x = tailX(z) - .024; return [x + RECESS - .0035, deckY(x + .01, z) + h, z]; }));
   g.add(mesh(grid(slot, { flip: true }), M.gap));
   { const x = tailX(0) - .024, y = deckY(x + .01, 0) - .056; g.add(mesh(new RoundedBoxGeometry(.012, .008, .07, 3, .003), M.steelDark, x + .016, y, 0), mesh(new THREE.CylinderGeometry(.007, .007, .016, 18).rotateZ(Math.PI / 2), M.steelDark, x + .012, y + .006, 0)); }
-  for (const z of [-.3, .3]) { // dobradiças
-    const y = deckY(-1.285, z);
-    for (const [x, w] of [[-1.318, .05], [-1.25, .05]]) { // duas abas parafusadas e o pino no meio
-      g.add(mesh(new RoundedBoxGeometry(w, .005, .034, 3, .002), M.steelDark, x, y + .005, z));
-      for (const d of [-.009, .009]) g.add(mesh(new THREE.SphereGeometry(.0036, 12, 8).scale(1, .6, 1), M.chrome, x, y + .008, z + d));
+  // Dobradiças da tampa: duas folhas arredondadas, largas no pino e afinando até a ponta redonda
+  const leaf = new THREE.Shape(); leaf.moveTo(0, -.021); leaf.bezierCurveTo(.016, -.021, .026, -.012, .046, -.0105); leaf.absarc(.046, 0, .0105, -Math.PI / 2, Math.PI / 2); leaf.bezierCurveTo(.026, .012, .016, .021, 0, .021);
+  const leafG = new THREE.ExtrudeGeometry(leaf, { depth: .002, bevelSize: .002, bevelThickness: .002, bevelSegments: 4, curveSegments: 20 }).rotateX(-Math.PI / 2);
+  for (const z of [-.3, .3]) {
+    const px = -1.285, y = deckY(px, z);
+    for (const s of [1, -1]) {
+      const l = mesh(leafG, M.steelDark, px, y + .004, z); l.name = 'Dobradiça da tampa'; l.rotation.set(0, s > 0 ? 0 : Math.PI, Math.atan2(deckY(px + s * .05, z) - y, .05)); g.add(l);
+      g.add(mesh(new THREE.SphereGeometry(.0042, 16, 10).scale(1, .5, 1), M.steelDark, px + s * .04, deckY(px + s * .04, z) + .0085, z));
     }
-    g.add(mesh(new THREE.CylinderGeometry(.006, .006, .04, 18).rotateX(Math.PI / 2), M.steelDark, -1.285, y + .009, z));
-    g.add(mesh(tube([[-1.24, .915, z], [-1.2, .925, z], [-1.14, .922, z * .97]], .004), M.steelDark));
+    g.add(mesh(new THREE.CapsuleGeometry(.0062, .034, 8, 20).rotateX(Math.PI / 2), M.steelDark, px, y + .0075, z));
   }
   // Fundo escuro para fechar as caixas de roda e o assoalho
   g.add(mesh(new THREE.BoxGeometry(1.6, .05, .98), M.under, 0, .27, 0));
