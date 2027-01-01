@@ -35,6 +35,15 @@ test('todas as opções geram geometria finita e dentro do tamanho do carro', ()
   for (const f of FIELDS.filter(f => f.type === 'pick')) for (const o of f.options) { car.apply({ ...DEFAULTS, [f.id]: o.v }); check(`${f.id}=${o.v}`); }
   for (const f of FIELDS.filter(f => f.type === 'range')) for (const v of [f.min, f.max]) { car.apply({ ...DEFAULTS, [f.id]: String(v) }); check(`${f.id}=${v}`); }
 });
+test('bolha do farol: opcional, fecha o rebaixo por cima de qualquer farol, sem encostar nele, e muda o túnel de vento', () => {
+  assert.equal(DEFAULTS.cover, 'sem'); const car = new Car(), ray = new Raycaster(), v = new Vector3(), down = new Vector3(0, -1, 0); car.apply(DEFAULTS); const before = voxels(car, tunnel(.05)), { body } = car.slots; assert.equal(car.slots.cover.g.children.length, 0);
+  for (const head of ['led', 'classico', 'amarelo', 'projetor', 'grade']) {
+    car.apply({ ...DEFAULTS, cover: 'cromado', head }); car.updateMatrixWorld(true); const [glass, trim] = car.slots.cover.g.children; assert.ok(glass.material.transparent); assert.equal(trim.material, car.M.chrome); let n = 0;
+    car.slots.head.g.children[0].traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 5) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < .5) continue; ray.set(new Vector3(v.x, 2, v.z), down); const h = ray.intersectObject(glass)[0]; if (h) { n++; assert.ok(h.point.y > v.y - .001, head + ' ' + v.toArray()); } } }); assert.ok(n > 50);
+  }
+  assert.equal(car.slots.body, body, 'a carroceria não é refeita'); assert.notDeepEqual(voxels(car, tunnel(.05)), before);
+  car.apply({ ...DEFAULTS, cover: 'preto' }); assert.equal(car.slots.cover.g.children[1].material, car.M.rubber); const b = new Box3().setFromObject(car.slots.cover.g); assert.ok(b.max.z < .78 && b.max.x < 1.9 && Math.abs(b.max.z + b.min.z) < 1e-6);
+});
 test('trocar uma peça não refaz as outras', () => {
   const car = new Car(); car.apply(DEFAULTS); const { body, head, wheels } = car.slots;
   car.apply({ ...DEFAULTS, wheel: 'fuchs' }); assert.equal(car.slots.body, body); assert.equal(car.slots.head, head); assert.notEqual(car.slots.wheels, wheels);
