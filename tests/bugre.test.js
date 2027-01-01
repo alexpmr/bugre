@@ -288,3 +288,13 @@ test('roda gaúcha: seis braços, seis janelas, aba lisa e cromado que só os br
   const lip = Array.from({ length: 24 }, (_, i) => depth(.187, i * Math.PI / 12)); assert.ok(Math.max(...lip) - Math.min(...lip) < 1e-3);
   assert.equal(M.rimCast.metalness, 1); assert.ok(M.rimPolish.roughness < .1); car.apply({ ...DEFAULTS, wheel: 'gaucha', rimColor: '#b3202a' }); assert.equal(M.rimCast.color.getHexString(), 'b3202a'); assert.ok(M.rimCast.metalness < .5); assert.equal(M.rimPolish.metalness, 1);
 });
+test('para-lamas se alargam só no eixo em que o pneu passa da carroceria, cobrem o pneu e voltam à forma original', () => {
+  const car = new Car({ joined: true }); car.apply(DEFAULTS); assert.deepEqual(car.fenders, { front: 0, rear: 0 }); const skin = () => car.slots.body.g.children.map(o => Float32Array.from(o.geometry.attributes.position.array)), first = skin();
+  const half = wx => { let arch = 0; const v = new Vector3(); car.slots.body.g.traverse(o => { if (o.material !== car.M.paint) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (v.y > .5 && Math.abs(Math.hypot(v.x - wx, v.y - .29) - .36) < .015) arch = Math.max(arch, v.z); } }); return arch; };
+  const loose = new Car(), tyre = (x, c) => { loose.apply(c); loose.updateMatrixWorld(true); const b = new Box3(); loose.slots.wheels.g.children[x > 0 ? 0 : 2].traverse(o => { if (o.material === loose.M.tyre) b.expandByObject(o); }); return b.max.z; };
+  const f0 = half(1.112), r0 = half(-1.09);
+  car.apply({ ...DEFAULTS, trackF: '60' }); assert.ok(car.fenders.front > .03 && car.fenders.rear === 0); assert.ok(half(1.112) - f0 > .03); assert.ok(Math.abs(half(-1.09) - r0) < 1e-6);
+  for (const o of [{ wheel: 'gaucha' }, { trackF: '80', trackR: '80', wheel: 'gaucha', tyreF: '225', tyreR: '225' }, { trackR: '45', tyreR: '225', tyre: 'terra' }]) { car.apply({ ...DEFAULTS, ...o }); for (const wx of [1.112, -1.09]) { const t = tyre(wx, { ...DEFAULTS, ...o }); assert.ok(t > .7 && half(wx) > t, `${JSON.stringify(o)} em ${wx}: pneu ${t}, aba ${half(wx)}`); } }
+  for (const o of car.slots.body.g.children) for (const v of [o.geometry.attributes.position.array, o.geometry.attributes.normal.array]) assert.ok(v.every(Number.isFinite));
+  car.apply(DEFAULTS); skin().forEach((a, i) => assert.deepEqual(a, first[i]));
+});
