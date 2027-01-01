@@ -45,7 +45,7 @@ test('rebaixar desce a carroceria e não as rodas', () => {
 });
 test('rebaixar só a frente inclina a carroceria e mantém o eixo de trás', () => {
   const car = new Car(); car.apply({ ...DEFAULTS, dropF: '6' }); car.updateMatrixWorld(true);
-  const y = x => new Vector3(x, 0, 0).applyMatrix4(car.shell.matrixWorld).y; assert.ok(Math.abs(y(1.131) + .06) < 1e-3); assert.ok(Math.abs(y(-1.131)) < 1e-3);
+  const y = x => new Vector3(x, 0, 0).applyMatrix4(car.shell.matrixWorld).y; assert.ok(Math.abs(y(WHEEL.front) + .06) < 1e-3); assert.ok(Math.abs(y(WHEEL.rear)) < 1e-3);
 });
 test('distância lateral move só o eixo escolhido, e a gaúcha já sai mais', () => {
   const car = new Car(), z = i => car.slots.wheels.g.children[i].position.z; car.apply(DEFAULTS); const [f, r, l] = [z(0), z(2), z(1)];
@@ -79,7 +79,7 @@ test('teto da capota é reto do para-brisa ao santantônio e a lona passa à fre
 test('para-lamas cobrem os pneus de fábrica', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true);
   const w = car.slots.wheels.g, body = car.slots.body.g.children[0].geometry.attributes.position;
-  for (const wx of [1.131, -1.131]) {
+  for (const wx of [WHEEL.front, WHEEL.rear]) {
     let tyre = 0, arch = 0; const v = new Vector3();
     w.traverse(o => { if (o.material === car.M.tyre && !o.isInstancedMesh) { const b = new Box3().setFromObject(o); if (Math.abs((b.min.x + b.max.x) / 2 - wx) < .1) tyre = Math.max(tyre, b.max.z); } });
     for (let i = 0; i < body.count; i++) { v.fromBufferAttribute(body, i); if (Math.abs(Math.hypot(v.x - wx, v.y - .3) - .37) < .03 && v.y > .5) arch = Math.max(arch, v.z); }
@@ -115,10 +115,10 @@ test('suporte de bicicleta apoia no para-brisa e no santantônio, sem afundar na
   assert.ok(box('bicicleta', 'completa')[0].max.y > 2);
 });
 test('partes de fibra não são opção', () => { for (const id of ['bumper', 'hoop', 'body']) assert.ok(!FIELDS.some(f => f.id === id)); });
-test('entre-eixos e largura seguem a medição das fotos', () => {
+test('entre-eixos segue a trena, 2,23 m, e a largura segue as fotos', () => {
   const car = new Car(); car.apply(DEFAULTS); const s = new Box3().setFromObject(car.slots.body.g);
   assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .14); // 1,62 m medidos, mais as abas dos para-lamas (a traseira mais para fora a pedido do dono)
-  const x = car.slots.wheels.g.children.map(w => w.position.x); assert.ok(Math.abs(Math.max(...x) - Math.min(...x) - 2.262) < .001);
+  const x = car.slots.wheels.g.children.map(w => w.position.x); assert.ok(Math.abs(Math.max(...x) - Math.min(...x) - 2.23) < .001);
 });
 test('todos os arquivos do site saem com a mesma versão', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), js = new URL('../js/', import.meta.url);
@@ -179,7 +179,7 @@ test('quina traseira: aresta de cima corre sem afundar e a lateral é abaulada p
     for (let y = .58; y < .73; y += .02) assert.ok(at(y) >= (at(y - .04) + at(y + .04)) / 2 - .0035, `vale em x ${x}, y ${y.toFixed(2)}`); }
 });
 test('tamanho da frente segue o cálculo das fotos: bico, farol e capô em relação à roda', () => {
-  assert.ok(NOSE - WHEEL.front > .80 && NOSE - WHEEL.front < .92); assert.ok(HEAD.x - WHEEL.front > .38 && HEAD.x - WHEEL.front < .48);
+  assert.ok(NOSE - WHEEL.front > .80 && NOSE - WHEEL.front < .92); assert.ok(HEAD.x - WHEEL.front > .38 && HEAD.x - WHEEL.front < .50);
   const top = x => deckY(x, HEAD.z) - deckY(x, .38); assert.ok(top(1.5) > .04, 'crista do farol acima do capô'); assert.ok(top(1.2) > .015 && top(1.2) < top(1.5), 'a crista segue para trás e some aos poucos');
 });
 test('de lado, a frente desce em rampa quase reta do para-brisa até o farol e o bico', () => {
@@ -332,4 +332,13 @@ test('limite do pneu para fora: a chapa cobre só o que passa dele, e o arco sob
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(skin.matrixWorld); for (const [x, k] of [[WHEEL.front, 'pokeF'], [WHEEL.rear, 'pokeR']]) if (+o[k] && Math.abs(v.z) > .66 && v.y > WHEEL.y + .05 && Math.hypot(v.x - x, v.y - WHEEL.y) < WHEEL.r) inside++; }
     assert.equal(inside, 0, JSON.stringify(o)); assert.ok(skin.geometry.attributes.normal.array.every(Number.isFinite));
   }
+});
+test('tampa do motor: fechada fica rente, abre girando na dobradiça sem encostar no santantônio, e o motor cabe embaixo dela', () => {
+  const car = new Car({ joined: true }), box = o => new Box3().setFromObject(o); car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.updateMatrixWorld(true);
+  const lid = car.slots.lid.g, ray = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(lid, true)[0]?.point.y;
+  assert.equal(car.slots.engine, undefined, 'o motor só é montado ao abrir'); assert.ok(Math.abs(ray(-1.55, .3) - deckY(-1.55, .3)) < .002); assert.ok(Math.abs(ray(-1.55, .1) - deckY(-1.55, .1) - .0022) < .001, 'a faixa anda com a tampa');
+  const closed = box(lid); car.opened = true; car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.setLid(1); car.updateMatrixWorld(true); const open = box(lid);
+  assert.ok(open.max.y > closed.max.y + .4 && open.max.x < -1.2); assert.ok(car.slots.engine.g.visible);
+  const v = new Vector3(); let n = 0; car.slots.engine.g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x)); if (v.y > deckY(v.x, v.z) - .024 || v.x < -1.86 || v.x > -1.33 || Math.abs(v.z) > .445 || v.y < .37) n++; } }); assert.equal(n, 0, 'motor fora do cofre');
+  car.apply({ ...DEFAULTS, tailFit: 'embutida' }); assert.ok(car.slots.lid.g.rotation.z < -1, 'trocar outra peça não fecha a tampa'); car.setLid(0); assert.ok(Math.abs(car.slots.lid.g.rotation.z) < 1e-9); assert.ok(!car.slots.engine.g.visible);
 });
