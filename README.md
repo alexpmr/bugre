@@ -1,6 +1,6 @@
 # Monte o seu Bugre M150
 
-Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, lanternas, instrumentos, interior, retrovisores, capota, ponteiras de escapamento e suporte de bicicleta. Um painel elétrico liga e desliga faróis, DRL, faroletes, pisca, farol de milha, luzes de trás e a iluminação dos instrumentos. Regula também o diâmetro do volante, a altura e a distância lateral das rodas por eixo; se o pneu passa da carroceria, o para-lama se alarga para cobri-lo, ou deixa o pneu para fora até o limite escolhido. A tampa do motor abre e fecha aos poucos e mostra o motor escolhido. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
+Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, lanternas, instrumentos, interior, retrovisores, capota, ponteiras de escapamento e suporte de bicicleta. Um painel elétrico liga e desliga faróis, DRL, faroletes, pisca, farol de milha, luzes de trás e a iluminação dos instrumentos. Regula também o diâmetro do volante, a altura e a distância lateral das rodas por eixo; se o pneu passa da carroceria, o para-lama se alarga para cobri-lo, ou deixa o pneu para fora até o limite escolhido. A tampa do motor abre e fecha aos poucos e mostra o motor escolhido. A tampa dianteira abre do mesmo jeito, girando pela frente, e mostra o tanque. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
 
 A carroceria foi modelada a partir de 11 fotos do carro real. As proporções vieram de uma reconstrução por pontos em comum entre as fotos, com a placa de 40 cm como escala. São medidas estimadas (entre-eixos de cerca de 2,26 m), não de trena.
 
@@ -29,7 +29,7 @@ O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aume
 | `js/car/parts.js` | rodas, faróis, lanternas, para-choques (fixos), painel, retrovisores, capota e suporte de bicicleta |
 | `js/car/body.js` | carroceria, para-brisa, santantônio e cabine |
 | `js/viewer.js` | câmera, luz e miniaturas |
-| `js/car/engine.js` | motores que aparecem com a tampa aberta |
+| `js/car/engine.js` | motores e tanque, que aparecem com as tampas abertas |
 | `js/wind.js` | túnel de vento: transforma o carro montado em cubos e desenha a fumaça |
 | `js/flow.js` | cálculo aproximado do ar em volta do carro, em segundo plano |
 | `js/app.js` | interface |

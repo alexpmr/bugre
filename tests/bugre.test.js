@@ -349,3 +349,15 @@ test('motor: as opções do Subaru só valem com o Subaru, e a turbina aparece q
   assert.equal(has({ engine: 'ej22', turbo: 'sem' }, 'engIron'), 0); assert.ok(has({ engine: 'ej22', turbo: 'com' }, 'engIron') > 0); assert.equal(has({ engine: 'fusca', turbo: 'com' }, 'engIron'), 0);
   car.apply({ ...DEFAULTS, engine: 'ej25', hoseColor: '#1747c4', engineColor: '#b21f2a' }); assert.equal(car.M.engHose.color.getHexString(), '1747c4'); assert.equal(car.M.engPaint.color.getHexString(), 'b21f2a');
 });
+test('tampa do tanque: fechada fica rente, abre girando pela frente sem furar o bico, e o tanque cabe embaixo dela', () => {
+  const car = new Car({ joined: true }), c = { ...DEFAULTS, stripe: 'dupla' }, v = new Vector3(), each = (g, f) => g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) f(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
+  car.apply(c); car.updateMatrixWorld(true); const lid = car.slots.bonnet.g, ray = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(lid, true)[0]?.point.y;
+  assert.equal(car.slots.tank, undefined, 'o tanque só é montado ao abrir'); for (const [x, z] of [[.9, .3], [1.3, .4], [1.7, .25]]) assert.ok(Math.abs(ray(x, z) - deckY(x, z)) < .001); assert.ok(Math.abs(ray(1.3, .1) - deckY(1.3, .1) - .0022) < .001, 'a faixa anda com a tampa');
+  assert.ok(car.reveal('bonnet', c)); assert.ok(!car.reveal('bonnet', c)); let out = 0; each(car.slots.tank.g, p => { assert.ok(Number.isFinite(p.x)); if (p.y > deckY(p.x, p.z) - .018 || p.y < .32 || p.x < .87 || p.x > 1.76 || Math.abs(p.z) > .445) out++; }); assert.equal(out, 0, 'tanque fora do vão');
+  for (const k of [.1, .3, .6, 1]) { car.setLid(k, 'bonnet'); car.updateMatrixWorld(true); let hit = 0; each(lid, p => { if (p.x > 1.782 && p.x < NOSE - .03 && p.y < deckY(p.x, p.z) - .002) hit++; }); assert.equal(hit, 0, `tampa dentro do bico em ${k}`); }
+  const open = new Box3().setFromObject(lid, true); assert.ok(open.max.y > 1.4 && open.min.x > 1.6); assert.ok(car.slots.tank.g.visible); assert.equal(car.lid, 0, 'a do motor continua fechada');
+  car.apply({ ...c, tailFit: 'embutida' }); assert.ok(car.slots.bonnet.g.rotation.z < -1, 'trocar outra peça não fecha a tampa'); car.setLid(0, 'bonnet'); assert.ok(!car.slots.tank.g.visible);
+  // Para-lamas alargados não podem abrir a junta da tampa
+  car.apply({ ...c, wheel: 'gaucha', tyreF: '225', trackF: String(FIELDS.find(f => f.id === 'trackF').max), dropF: '9' }); car.shell.position.y = 0; car.shell.rotation.z = 0; car.updateMatrixWorld(true); assert.ok(car.fenders.front > .05);
+  for (const x of [1, 1.2, 1.4]) { const z = .47, y = new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(car.slots.body.g, true)[0].point.y; assert.ok(Math.abs(y - deckY(x, z)) < .003, `junta em ${x}: ${y - deckY(x, z)}`); }
+});
