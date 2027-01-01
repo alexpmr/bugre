@@ -52,7 +52,7 @@ function fusca(M) {
   }
   // Chapas pretas que fecham o cofre em volta do motor, com dobra e parafusos
   const sheet = (x, y, z, w, h, d) => g.add(mesh(soft(w, h, d, .004), tin, x, y, z));
-  sheet(-1.60, .462, .315, .42, .006, .26); sheet(-1.60, .462, -.315, .42, .006, .26); for (const s of [1, -1]) sheet(-1.755, .455, s * .255, .11, .006, .33); sheet(-1.55, .425, 0, .30, .006, .40); sheet(-1.808, .405, 0, .006, .10, .84);
+  sheet(-1.60, .462, .315, .42, .006, .26); sheet(-1.60, .462, -.315, .42, .006, .26); for (const s of [1, -1]) sheet(-1.755, .455, s * .255, .11, .006, .33); sheet(-1.55, .425, 0, .30, .006, .40); sheet(-1.808, .420, 0, .006, .08, .84);
   for (const z of [-.40, -.27, -.14, .14, .27, .40]) bolt(g, M.steelDark, -1.79, .459, z, [0, 1, 0], .8);
   for (const s of [1, -1]) { // tampa dos cilindros
     const arch = Array.from({ length: 21 }, (_, i) => { const a = Math.PI * i / 20; return [.465 + .046 * Math.sin(a) ** .6, .255 - .085 * Math.cos(a)]; });
