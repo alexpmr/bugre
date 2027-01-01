@@ -5,7 +5,7 @@ import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, PRESETS, sanitize, summary, wired } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
-import { HEAD, contour, deckY } from '../js/car/body.js';
+import { HEAD, NOSE, WHEEL, contour, deckY } from '../js/car/body.js';
 import { steeringWheel } from '../js/car/parts.js';
 
 test('toda opção padrão existe no catálogo', () => {
@@ -156,7 +156,7 @@ test('traseira redonda: topo em arco, cantos macios e saia mais estreita que o p
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
   const wide = y => { const r = new Raycaster(new Vector3(-1.72, y, 2), new Vector3(0, 0, -1)); return r.intersectObject(body)[0]?.point.z; };
   assert.ok(wide(.56) - wide(.76) > .015, 'fecha para cima'); assert.ok(wide(.5) - wide(.38) > .05, 'fecha para baixo');
-  assert.ok(deckY(-1.88, 0) - deckY(-1.88, .64) > .06, 'topo em arco'); assert.ok(deckY(-1.88, 0) - deckY(-1.88, .3) < .025, 'quase reto no meio');
+  assert.ok(deckY(-1.88, 0) - deckY(-1.88, .64) > .02 && deckY(-1.88, 0) - deckY(-1.88, .64) < .045, 'topo quase reto, caindo pouco para os lados'); assert.ok(deckY(-1.88, 0) - deckY(-1.88, .3) < .025, 'quase reto no meio');
   let lid; car.traverse(o => { if (o.name === 'Junta da tampa') lid = new Box3().setFromObject(o); });
   assert.ok(lid.max.z > .44, 'junta da tampa'); assert.ok(lid.min.x > new Box3().setFromObject(body).min.x - .004, 'a tampa não passa da carroceria');
 });
@@ -175,9 +175,16 @@ test('quina traseira: aresta de cima corre sem afundar e a lateral é abaulada p
   for (const x of [-1.4, -1.5, -1.6, -1.7]) { const at = y => { const [h, p] = contour(y, 0, o => o.x < -1.1 && o.x > -1.8, .012); return p(h.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), 1)[2]; };
     for (let y = .58; y < .73; y += .02) assert.ok(at(y) >= (at(y - .04) + at(y + .04)) / 2 - .0035, `vale em x ${x}, y ${y.toFixed(2)}`); }
 });
+test('tamanho da frente segue o cálculo das fotos: bico, farol e capô em relação à roda', () => {
+  assert.ok(NOSE - WHEEL.front > .80 && NOSE - WHEEL.front < .92); assert.ok(HEAD.x - WHEEL.front > .38 && HEAD.x - WHEEL.front < .48);
+  const top = x => deckY(x, HEAD.z) - deckY(x, .38); assert.ok(top(1.5) > .04, 'crista do farol acima do capô'); assert.ok(top(1.2) > .015 && top(1.2) < top(1.5), 'a crista segue para trás e some aos poucos');
+});
+test('de lado, a frente desce em rampa quase reta do para-brisa até o farol e o bico', () => {
+  for (const [z, a, b] of [[0, .85, 1.75], [.60, .75, 1.50]]) { const y0 = deckY(a, z), y1 = deckY(b, z); for (let x = a; x < b; x += .05) { const line = y0 + (y1 - y0) * (x - a) / (b - a); assert.ok(Math.abs(deckY(x, z) - line) < .018, `fora da rampa em x ${x.toFixed(2)}, z ${z}: ${(deckY(x, z) - line).toFixed(3)}`); } }
+});
 test('farol encaixado: parede por fora que baixa até o para-choque, fundo liso e chapa sem vinco em volta', () => {
-  const wall = HEAD.z + .09; assert.ok(deckY(1.45, wall) > deckY(1.45, HEAD.z) + .04, 'parede ao lado do farol'); assert.ok(deckY(1.45, wall) < HEAD.y + .04, 'sem tapar o farol visto de frente');
-  for (let x = 1.43, last = 9; x < 1.62; x += .02) { assert.ok(deckY(x, HEAD.z) < .50, `fundo tampado em x ${x.toFixed(2)}`); const y = deckY(x, wall - (x - 1.43) * .3); assert.ok(y < last + .002, 'a borda só desce'); last = y; }
+  const wall = HEAD.z + .09; const X = HEAD.x; assert.ok(deckY(X + .04, wall) > deckY(X + .04, HEAD.z) + .04, 'parede ao lado do farol'); assert.ok(deckY(X + .04, wall) < HEAD.y + .04, 'sem tapar o farol visto de frente');
+  for (let x = X + .02, last = 9; x < X + .21; x += .02) { assert.ok(deckY(x, HEAD.z) < HEAD.y - .09, `fundo tampado em x ${x.toFixed(2)}`); const y = deckY(x, wall - (x - X - .02) * .3); assert.ok(y < last + .002, 'a borda só desce'); last = y; }
   for (const x of [1.2, 1.3, 1.34]) for (let z = .36; z <= .68; z += .01) { const c = deckY(x, z - .02) + deckY(x, z + .02) - 2 * deckY(x, z); assert.ok(Math.abs(c) < .012, `vinco em x ${x}, z ${z.toFixed(2)}: ${c}`); }
 });
 test('capotas: dianteira até o arco, traseira do arco para trás e completa com as duas', () => {
@@ -197,7 +204,7 @@ test('farol de milha opcional, na mesma altura do farolete e centralizado na fib
 });
 test('cada circuito acende só as suas luzes, e o pisca separa os lados', () => {
   const car = new Car(); car.apply(DEFAULTS); const M = car.M, lit = p => { car.setLights(p, true); return Object.entries(M).filter(([, m]) => m.emissiveIntensity > 0 && m.emissive?.getHex()).map(([k]) => k).sort().join(); };
-  assert.equal(lit({}), ''); assert.equal(lit({ drl: true }), 'lampDrl'); assert.equal(lit({ farolete: true }), 'frontAmberL,frontAmberR'); assert.equal(lit({ re: true }), 'lampReverse');
+  assert.equal(lit({}), ''); assert.equal(lit({ drl: true }), 'lampDrl'); assert.equal(lit({ farolete: true }), 'frontAmberL,frontAmberR,lampPlate,plate', 'a luz da placa acende com o farolete'); assert.ok(lit({ tras: true }).includes('lampPlate')); assert.equal(lit({ re: true }), 'lampReverse');
   assert.equal(lit({ pisca: 'dir' }), 'frontAmberR,green,rearAmberR'.split(',').concat('rearTurnR').sort().join()); car.setLights({ pisca: 'alerta', farolete: true }, false); assert.equal(M.frontAmberR.emissiveIntensity, 0);
   lit({ tras: true }); const low = M.lampRed.emissiveIntensity; lit({ tras: true, freio: true }); assert.ok(M.lampRed.emissiveIntensity > low * 2);
   lit({ painel: true }); assert.ok(M.dials.speed.emissiveIntensity > 0);
@@ -206,6 +213,6 @@ test('cada circuito acende só as suas luzes, e o pisca separa os lados', () => 
 test('placa da frente mais baixa que a de trás, dentro da saia, que desce até perto do chão', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const [f, r] = car.slots.plates.g.children.map(o => new Box3().setFromObject(o)); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
   const h = b => b.max.y - b.min.y; assert.ok(h(f) < h(r) - .02); const hits = y => new Raycaster(new Vector3(3, y, .24), new Vector3(-1, 0, 0), 0, 1.4).intersectObject(body).length;
-  assert.ok(hits(.215) > 0, 'a saia chega a 21 cm do chão'); assert.equal(hits(.195), 0); assert.ok(f.min.y > .205 && f.max.y < .35);
+  assert.ok(hits(.24) > 0, 'a saia chega perto do chão'); assert.equal(hits(.215), 0, 'faixa baixa, que acaba na linha da placa'); assert.ok(Math.abs(f.min.y - .23) < .015); assert.ok(f.min.y > .205 && f.max.y < .35);
   for (const y of [f.min.y + .004, .276, f.max.y - .004]) { const hit = new Raycaster(new Vector3(3, y, .03), new Vector3(-1, 0, 0)).intersectObject(body)[0]; assert.ok(f.max.x > hit.point.x, `placa na frente da saia em ${y}`); }
 });
