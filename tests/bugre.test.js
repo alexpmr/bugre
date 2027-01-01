@@ -151,3 +151,14 @@ test('as duas placas continuam no carro montado para a tela', () => {
   const car = new Car({ joined: true }); car.apply(DEFAULTS); let n = 0;
   car.traverse(o => { if (o.isMesh && Array.isArray(o.material) && o.material.includes(car.M.plate)) n++; }); assert.equal(n, 2);
 });
+test('traseira redonda: topo em arco, cantos macios e saia mais estreita que o para-choque', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
+  const wide = y => { const r = new Raycaster(new Vector3(-1.72, y, 2), new Vector3(0, 0, -1)); return r.intersectObject(body)[0]?.point.z; };
+  assert.ok(wide(.56) - wide(.78) > .03, 'fecha para cima'); assert.ok(wide(.5) - wide(.38) > .05, 'fecha para baixo');
+  assert.ok(deckY(-1.88, 0) - deckY(-1.88, .64) > .06, 'topo em arco'); assert.ok(deckY(-1.88, 0) - deckY(-1.88, .3) < .025, 'quase reto no meio');
+  let lid; car.traverse(o => { if (o.name === 'Aba da tampa') lid = new Box3().setFromObject(o); }); assert.ok(lid.max.z > .44 && lid.min.x < -1.93);
+});
+test('para-lama traseiro sai sobre o pneu original', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body, tyre = 0; car.traverse(o => { if (o.name === 'Carroceria') body = o; if (o.isMesh && o.material === car.M.tyre) { const b = new Box3().setFromObject(o); if (b.max.x < 0) tyre = Math.max(tyre, b.max.z); } });
+  const z = new Raycaster(new Vector3(-1.09, .66, 2), new Vector3(0, 0, -1)).intersectObject(body)[0].point.z; assert.ok(z > tyre - .012, `${z} ${tyre}`);
+});
