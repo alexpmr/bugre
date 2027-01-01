@@ -312,3 +312,13 @@ test('túnel de vento recalcula quando a forma muda e não quando a cor muda', (
   const car = new Car(), w = new Wind(car), key = o => { const c = { ...DEFAULTS, ...o }; car.apply(c); return w.shape(c); }, base = key({});
   assert.equal(key({ paint: '#c8102e' }), base); for (const o of [{ roof: 'completa' }, { dropF: '6' }, { trackR: '60' }, { rack: 'bicicleta' }, { mirror: 'redondo' }]) assert.notEqual(key(o), base, JSON.stringify(o));
 });
+test('pneu não atravessa a chapa do para-lama com o carro rebaixado', () => {
+  const car = new Car(), ray = new Raycaster(), o = new Vector3(), back = new Vector3(0, 0, -1);
+  for (const c of [{ dropF: '9', dropR: '9' }, { wheel: 'gaucha', dropF: '9', dropR: '9' }, { wheel: 'gaucha', dropF: '9', dropR: '2', tyreF: '225' }, { wheel: 'gaucha', trackF: '80', trackR: '80', tyreF: '225', tyreR: '225', dropF: '9', dropR: '9' }, { dropF: '5', trackF: '40' }]) {
+    car.apply({ ...DEFAULTS, ...c }); car.updateMatrixWorld(true); const skin = car.slots.body.g.children[0], top = (x, y) => Math.hypot(x, y);
+    for (const [i, wx, ax, r] of [[0, WHEEL.front, 1.112, .343], [2, WHEEL.rear, -1.09, .352]]) for (let a = -.9; a <= .9; a += .1) for (let d = .02; d < .31; d += .012) {
+      const x = wx + d * Math.sin(a) * 1, y = WHEEL.y + Math.cos(a) * d, q = car.shell.worldToLocal(o.set(x, y, 0)); if (top(q.x - ax, q.y - .29) < r + .004) continue; // dentro do arco o pneu aparece mesmo
+      ray.set(o.set(x, y, 1.6), back); const t = ray.intersectObject(car.slots.wheels.g.children[i], true)[0]?.distance ?? 9, b = ray.intersectObject(skin)[0]?.distance ?? 9; assert.ok(b < t, `${JSON.stringify(c)} pneu ${i} em ${x.toFixed(2)},${y.toFixed(2)}: pneu ${t}, chapa ${b}`);
+    }
+  }
+});
