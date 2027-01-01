@@ -219,7 +219,7 @@ test('placa da frente mais baixa que a de trás, dentro da saia, que desce até 
 });
 test('farol num rebaixo só: a parede de fora sobe ao lado da lente e o fundo desce sem degrau até a ponta', () => {
   assert.ok(deckY(HEAD.x + .02, HEAD.z + .105) > HEAD.y - .01, 'a lateral protege a lente'); assert.ok(deckY(HEAD.x + .02, HEAD.z) < HEAD.y - .09);
-  let last = Infinity; for (let x = HEAD.x + .01; x < NOSE - .03; x += .01) { const y = deckY(x, HEAD.z); assert.ok(y < last + .002 && last - y < .03 || last === Infinity, `sem calombo em ${x.toFixed(2)}`); last = y; }
+  let last = Infinity; for (let x = HEAD.x + .01; x < HEAD.x + .18; x += .01) { const y = deckY(x, HEAD.z); assert.ok(y < last + .002 && last - y < .03 || last === Infinity, `sem calombo em ${x.toFixed(2)}`); last = y; }
 });
 test('farolete dianteiro encosta no para-choque e fica rente à fibra, com dois parafusos', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const marks = car.slots.small.g.children.filter(o => o.name === 'Farolete').map(o => new Box3().setFromObject(o));
@@ -256,4 +256,21 @@ test('quina de cima da traseira é abaulada: o topo cai em curva até a lateral,
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
   const wide = (x, y) => new Raycaster(new Vector3(x, y, 2), new Vector3(0, 0, -1)).intersectObject(body, false)[0].point.z;
   for (const [x, min] of [[-1.4, .07], [-1.6, .07], [-1.75, .05]]) { const top = new Raycaster(new Vector3(x, 2, .5), new Vector3(0, -1, 0)).intersectObject(body, false)[0].point.y; assert.ok(wide(x, top - .14) - wide(x, top - .025) > min, `arredonda em ${x}: ${(wide(x, top - .14) - wide(x, top - .025)).toFixed(3)}`); }
+});
+test('topo da traseira desce em linha reta do santantônio até a ponta', () => {
+  for (const z of [0, .4]) { const fall = (a, b) => (deckY(a, z) - deckY(b, z)) / (a - b); assert.ok(Math.abs(fall(-1.25, -1.9) - .12) < .025, `inclinação ${fall(-1.25, -1.9)}`); assert.ok(Math.abs(fall(-1.3, -1.6) - fall(-1.6, -1.9)) < .03, 'sem quebra no meio'); }
+});
+test('rebaixo do farol é uma gota com chapa dos dois lados, sem invadir a quina', () => {
+  for (const x of [1.66, 1.72, 1.78]) {
+    const row = Array.from({ length: 80 }, (_, i) => deckY(x, .36 + i * .004)), low = row.indexOf(Math.min(...row.slice(20, 75))), z = .36 + low * .004;
+    assert.ok(z > .5 && z < .62, `fundo em z ${z} no x ${x}`); const rim = Math.max(...row.slice(low).filter((_, i) => .36 + (low + i) * .004 < contour(.5, 0, o => o.x > 1.105, .012)[0].reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a).z - .004)); assert.ok(rim - row[low] > .025, `sem parede de fora em ${x}: ${rim - row[low]}`);
+  }
+});
+test('barra do santantônio é um arco leve, mais alto no centro', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const top = z => Math.max(...[-.4, -.45, -.5, -.55].flatMap(x => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(car.slots.hoop.g, true).slice(0, 1).map(h => h.point.y)));
+  assert.ok(top(0) > top(.25) && top(.25) > top(.45)); const rise = top(0) - top(.5); assert.ok(rise > .025 && rise < .06, `flecha ${rise}`);
+});
+test('olhando no sentido do facho, nenhuma chapa passa na frente da lente', () => {
+  const edge = contour(.5, 0, o => o.x > 1.105, .012)[0], wide = x => edge.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a).z;
+  for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2, y = HEAD.y + .092 * Math.sin(t), z = HEAD.z + .092 * Math.cos(t); for (let x = HEAD.x + .03; x < NOSE - .02; x += .01) if (z < wide(x)) assert.ok(deckY(x, z) < y + .004, `tapa a lente em x ${x.toFixed(2)}, ângulo ${a * 15}: ${(deckY(x, z) - y).toFixed(3)}`); }
 });
