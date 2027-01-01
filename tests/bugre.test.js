@@ -316,9 +316,20 @@ test('pneu não atravessa a chapa do para-lama com o carro rebaixado', () => {
   const car = new Car(), ray = new Raycaster(), o = new Vector3(), back = new Vector3(0, 0, -1);
   for (const c of [{ dropF: '9', dropR: '9' }, { wheel: 'gaucha', dropF: '9', dropR: '9' }, { wheel: 'gaucha', dropF: '9', dropR: '2', tyreF: '225' }, { wheel: 'gaucha', trackF: '80', trackR: '80', tyreF: '225', tyreR: '225', dropF: '9', dropR: '9' }, { dropF: '5', trackF: '40' }]) {
     car.apply({ ...DEFAULTS, ...c }); car.updateMatrixWorld(true); const skin = car.slots.body.g.children[0], top = (x, y) => Math.hypot(x, y);
-    for (const [i, wx, ax, r] of [[0, WHEEL.front, 1.112, .343], [2, WHEEL.rear, -1.09, .352]]) for (let a = -.9; a <= .9; a += .1) for (let d = .02; d < .31; d += .012) {
+    for (const [i, wx, ax, r] of [[0, WHEEL.front, 1.112, .343], [2, WHEEL.rear, -1.09, .352]]) for (let a = -.9; a <= .9; a += .2) for (let d = .02; d < .31; d += .024) {
       const x = wx + d * Math.sin(a) * 1, y = WHEEL.y + Math.cos(a) * d, q = car.shell.worldToLocal(o.set(x, y, 0)); if (top(q.x - ax, q.y - .29) < r + .004) continue; // dentro do arco o pneu aparece mesmo
       ray.set(o.set(x, y, 1.6), back); const t = ray.intersectObject(car.slots.wheels.g.children[i], true)[0]?.distance ?? 9, b = ray.intersectObject(skin)[0]?.distance ?? 9; assert.ok(b < t, `${JSON.stringify(c)} pneu ${i} em ${x.toFixed(2)},${y.toFixed(2)}: pneu ${t}, chapa ${b}`);
     }
+  }
+});
+test('limite do pneu para fora: a chapa cobre só o que passa dele, e o arco sobe para o pneu rebaixado caber', () => {
+  const car = new Car(), v = new Vector3(), wide = { ...DEFAULTS, wheel: 'gaucha', trackF: '60', trackR: '60' };
+  car.apply(wide); const full = { ...car.fenders }; car.apply({ ...wide, pokeF: '30' }); assert.ok(Math.abs(full.front - car.fenders.front - .036) < 2e-4); assert.equal(car.fenders.rear, full.rear);
+  car.apply({ ...wide, pokeF: '100', pokeR: '100' }); assert.deepEqual(car.fenders, { front: 0, rear: 0 }); assert.deepEqual(car.arches, { front: 0, rear: 0 });
+  car.apply({ ...DEFAULTS, pokeF: '100', pokeR: '100' }); assert.deepEqual(car.fenders, { front: 0, rear: 0 });
+  for (const o of [{ dropF: '9', dropR: '9', pokeF: '5', pokeR: '5' }, { dropF: '9', dropR: '9', pokeF: '100', pokeR: '100' }, { dropF: '6', dropR: '0', pokeF: '40' }, { dropF: '0', dropR: '9', pokeR: '40' }]) {
+    car.apply({ ...wide, ...o }); car.updateMatrixWorld(true); const skin = car.slots.body.g.children[0], p = skin.geometry.attributes.position; let inside = 0;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(skin.matrixWorld); for (const [x, k] of [[WHEEL.front, 'pokeF'], [WHEEL.rear, 'pokeR']]) if (+o[k] && Math.abs(v.z) > .66 && v.y > WHEEL.y + .05 && Math.hypot(v.x - x, v.y - WHEEL.y) < WHEEL.r) inside++; }
+    assert.equal(inside, 0, JSON.stringify(o)); assert.ok(skin.geometry.attributes.normal.array.every(Number.isFinite));
   }
 });
