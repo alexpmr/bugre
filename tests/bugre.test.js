@@ -8,6 +8,8 @@ import { Car } from '../js/car/index.js';
 import { HEAD, NOSE, WHEEL, contour, deckY } from '../js/car/body.js';
 import { steeringWheel, tyreSize } from '../js/car/parts.js';
 import { FLOOR_SIZE } from '../js/car/textures.js';
+import { solve } from '../js/flow.js';
+import { Wind, sampler, trace, tunnel, voxels } from '../js/wind.js';
 
 test('toda opção padrão existe no catálogo', () => {
   assert.deepEqual(Object.keys(DEFAULTS).sort(), FIELDS.map(f => f.id).sort());
@@ -297,4 +299,16 @@ test('para-lamas se alargam só no eixo em que o pneu passa da carroceria, cobre
   for (const o of [{ wheel: 'gaucha' }, { trackF: '80', trackR: '80', wheel: 'gaucha', tyreF: '225', tyreR: '225' }, { trackR: '45', tyreR: '225', tyre: 'terra' }]) { car.apply({ ...DEFAULTS, ...o }); for (const wx of [1.112, -1.09]) { const t = tyre(wx, { ...DEFAULTS, ...o }); assert.ok(t > .7 && half(wx) > t, `${JSON.stringify(o)} em ${wx}: pneu ${t}, aba ${half(wx)}`); } }
   for (const o of car.slots.body.g.children) for (const v of [o.geometry.attributes.position.array, o.geometry.attributes.normal.array]) assert.ok(v.every(Number.isFinite));
   car.apply(DEFAULTS); skin().forEach((a, i) => assert.deepEqual(a, first[i]));
+});
+test('túnel de vento: o ar entra com velocidade 1, para no carro, acelera por cima dele e não se acumula', () => {
+  const h = .2, grid = tunnel(h), car = new Car(); car.apply(DEFAULTS); const mask = voxels(car, grid), flow = solve(mask, grid.dims, { steps: 60 }), air = sampler(flow, grid), v = [0, 0, 0], [nx, ny, nz] = grid.dims;
+  assert.ok(flow.mean.every(Number.isFinite)); assert.ok(mask.reduce((a, b) => a + b, 0) > 300);
+  assert.ok(air(3.2, 1.2, 0, v)); assert.ok(Math.abs(v[0] + 1) < .15, `entrada ${v}`); assert.ok(!air(1.6, .5, 0, v), 'dentro da frente é sólido');
+  const speed = (x, y, z) => { air(x, y, z, v); return Math.hypot(...v); }; assert.ok(speed(0, 1.8, 0) > 1.03, `por cima ${speed(0, 1.8, 0)}`); assert.ok(speed(-2.4, .6, 0) < .7, `esteira ${speed(-2.4, .6, 0)}`);
+  const flux = i => { let s = 0; for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) { const id = i + nx * (j + ny * k); if (!flow.solid[id]) s -= flow.mean[id * 3]; } return s; }; assert.ok(Math.abs(flux(nx - 4) / flux(3) - 1) < .05, `vazão ${flux(nx - 4)} ${flux(3)}`);
+  const line = trace(air, [3.2, 1.3, .3]); assert.ok(line.at(-1)[0] < -3 && line.every(p => p.every(Number.isFinite)));
+});
+test('túnel de vento recalcula quando a forma muda e não quando a cor muda', () => {
+  const car = new Car(), w = new Wind(car), key = o => { const c = { ...DEFAULTS, ...o }; car.apply(c); return w.shape(c); }, base = key({});
+  assert.equal(key({ paint: '#c8102e' }), base); for (const o of [{ roof: 'completa' }, { dropF: '6' }, { trackR: '60' }, { rack: 'bicicleta' }, { mirror: 'redondo' }]) assert.notEqual(key(o), base, JSON.stringify(o));
 });
