@@ -45,6 +45,11 @@ test('bolha do farol: opcional, fecha o rebaixo por cima de qualquer farol, sem 
   assert.equal(car.slots.body, body, 'a carroceria não é refeita'); assert.notDeepEqual(voxels(car, tunnel(.05)), before);
   car.apply({ ...DEFAULTS, cover: 'preto' }); assert.equal(car.slots.cover.g.children[1].material, car.M.rubber); const b = new Box3().setFromObject(car.slots.cover.g); assert.ok(b.max.z < .78 && b.max.x < 1.9 && Math.abs(b.max.z + b.min.z) < 1e-6);
 });
+test('chapa em volta do farol: a malha acompanha a forma, sem serrilhado na borda do rebaixo', () => {
+  const car = new Car(), ray = new Raycaster(), down = new Vector3(0, -1, 0), e = []; car.apply(DEFAULTS); car.updateMatrixWorld(true); const skin = []; car.slots.body.g.traverse(o => { if (o.isMesh && o.material === car.M.paint) skin.push(o); });
+  for (const k of [1, -1]) for (let f = -.025; f < 0; f += .0031) for (let d = -.13; d < .1; d += .0037) { const x = HEAD.x + f, z = HEAD.z + d, y = deckY(x, z); ray.set(new Vector3(x, 2, k * z), down); const h = ray.intersectObjects(skin)[0]; if (h && y > HEAD.y + .04) e.push(Math.abs(h.point.y - y)); }
+  e.sort((a, b) => a - b); assert.ok(e.length > 600, String(e.length)); assert.ok(e.at(-1) < .001, 'maior desvio ' + e.at(-1));
+});
 test('banco: concha por padrão, cabe na cabine, e formato, forro, costura e linha mudam só o banco', () => {
   const car = new Car(), box = () => (car.updateMatrixWorld(true), new Box3().setFromObject(car.slots.seats.g)); car.apply(DEFAULTS); assert.equal(DEFAULTS.seatKind, 'concha'); const { body, dash } = car.slots, M = car.M;
   for (const seatKind of ['concha', 'encosto']) for (const seatSew of ['deitados', 'empe', 'losango', 'liso']) {
