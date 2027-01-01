@@ -1,4 +1,4 @@
-# Monte o seu Bugre
+# Monte o seu Bugre M150
 
 Configurador 3D de um buggy Bugre: gire o carro e troque cores, rodas, largura dos pneus, rebaixamento, faróis, lanternas, instrumentos, interior, retrovisores, capota, ponteiras de escapamento e suporte de bicicleta. Um painel elétrico liga e desliga faróis, DRL, faroletes, pisca, farol de milha, luzes de trás e a iluminação dos instrumentos. Regula também o diâmetro do volante, a altura e a distância lateral das rodas por eixo. Para-choques, laterais e santantônio são de fibra e ficam fixos. Feito para ficar em `https://www.pt2vhf.com/bugre/`.
 

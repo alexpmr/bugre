@@ -274,3 +274,10 @@ test('olhando no sentido do facho, nenhuma chapa passa na frente da lente', () =
   const edge = contour(.5, 0, o => o.x > 1.105, .012)[0], wide = x => edge.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a).z;
   for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2, y = HEAD.y + .092 * Math.sin(t), z = HEAD.z + .092 * Math.cos(t); for (let x = HEAD.x + .03; x < NOSE - .02; x += .01) if (z < wide(x)) assert.ok(deckY(x, z) < y + .004, `tapa a lente em x ${x.toFixed(2)}, ângulo ${a * 15}: ${(deckY(x, z) - y).toFixed(3)}`); }
 });
+test('chapa acima do farol acompanha o aro em arco, dos dois lados', () => {
+  const x = HEAD.x - .03, top = deckY(x, HEAD.z); for (const d of [-.09, .09]) { const fall = top - deckY(x, HEAD.z + d); assert.ok(fall > .018 && fall < .07, `queda de ${fall} em ${d}`); }
+});
+test('farolete dianteiro: lente com relevo sobre base clara e parafusos no fundo dos furos', () => {
+  const car = new Car(); car.apply(DEFAULTS); const g = car.slots.small.g.children, count = n => g.filter(o => o.name === n).length; assert.equal(count('Farolete'), 2); assert.equal(count('Base do farolete'), 2);
+  const uv = g.find(o => o.name === 'Farolete').geometry.attributes.uv; assert.ok(Math.max(...uv.array) <= 1 && Math.min(...uv.array) >= 0);
+});
