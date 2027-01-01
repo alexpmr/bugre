@@ -253,10 +253,18 @@ test('farolete dianteiro encosta no para-choque e fica rente à fibra, com dois 
   const bumper = new Box3().setFromObject(car.slots.bumpers.g.children[0]); assert.equal(marks.length, 2);
   for (const b of marks) { assert.ok(b.max.y > bumper.min.y - .015, 'encosta no para-choque'); assert.ok(b.max.y - b.min.y > .044 && b.max.y - b.min.y < .056); }
 });
+test('plaquinha M150 BUGRE: de série, do lado direito, entre a tampa do motor e qualquer lanterna', () => {
+  const car = new Car(), box = o => new Box3().setFromObject(o);
+  for (const tail of FIELDS.find(f => f.id === 'tail').options.map(o => o.v)) for (const tailFit of ['saliente', 'embutida']) {
+    car.apply({ ...DEFAULTS, tail, tailFit }); car.updateMatrixWorld(true); const b = box(car.slots.badge.g), lamps = car.slots.tail.g.children.map(box).filter(l => l.max.z > 0);
+    assert.ok(b.min.z > .30 && b.max.z < .46 && b.max.y < .768); for (const l of lamps) assert.ok(b.min.y > l.max.y + .002, `${tail} ${tailFit}: ${b.min.y} ${l.max.y}`);
+    const panel = []; car.slots.body.g.traverse(o => { if (o.isMesh && o.material === car.M.paint) panel.push(o); }); for (const [y, z] of [[.755, .33], [.737, .43]]) { const h = new Raycaster(new Vector3(-3, y, z), new Vector3(1, 0, 0)).intersectObjects(panel)[0]; assert.ok(h.point.x > b.min.x && h.point.x - b.max.x < .003, 'encostada no painel'); }
+  }
+});
 test('lanternas embutidas recortam a fibra e ficam rentes, e as salientes ficam para fora', () => {
   for (const tail of ['kombi', 'led']) {
     const back = tailFit => { const car = new Car(); car.apply({ ...DEFAULTS, tail, tailFit }); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; }); return { car, body, x: new Box3().setFromObject(car.slots.tail.g).min.x }; };
-    const a = back('saliente'), b = back('embutida'), z = tail === 'kombi' ? .47 : .398, hit = b => new Raycaster(new Vector3(-3, .682, z), new Vector3(1, 0, 0), 0, 1.3).intersectObject(b.body, false).length;
+    const a = back('saliente'), b = back('embutida'), z = tail === 'kombi' ? .47 : .398, hit = b => new Raycaster(new Vector3(-3, .652, z), new Vector3(1, 0, 0), 0, 1.3).intersectObject(b.body, false).length;
     assert.ok(b.x > a.x + .012, tail); assert.ok(hit(a) > 0); assert.equal(hit(b), 0, 'a fibra fica aberta atrás da lanterna');
     b.car.apply({ ...DEFAULTS, tail, tailFit: 'saliente' }); let body; b.car.traverse(o => { if (o.name === 'Carroceria') body = o; }); assert.ok(hit({ body }) > 0, 'voltar fecha o recorte');
   }
