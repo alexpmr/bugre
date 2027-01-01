@@ -30,6 +30,8 @@ O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aume
 | `js/car/body.js` | carroceria, para-brisa, santantônio e cabine |
 | `js/viewer.js` | câmera, luz e miniaturas |
 | `js/car/engine.js` | motores e tanque, que aparecem com as tampas abertas |
+| `js/car/chassis.js` | plataforma, câmbio, eixos, suspensão, freios e direção, que aparecem com a carroceria transparente |
+| `js/car/ghost.js` | transparência da carroceria |
 | `js/wind.js` | túnel de vento: transforma o carro montado em cubos e desenha a fumaça |
 | `js/flow.js` | cálculo aproximado do ar em volta do carro, em segundo plano |
 | `js/app.js` | interface |
