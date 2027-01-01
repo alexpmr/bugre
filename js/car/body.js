@@ -12,7 +12,9 @@ const halfWidth = curve([[-1.92, .700], [-1.7, .738], [-1.5, .766], [-1.13, .788
 const centre = curve([[-1.92, .868], [-1.6, .895], [-1.3, .905], [-1.0, .91], [.7, .85], [.889, .815], [1.2, .72], [1.59, .55], [1.75, .475], [1.855, .425]]);
 export const edge = curve([[-1.92, .802], [-1.75, .842], [-1.6, .864], [-1.1, .892], [-.75, .855], [-.42, .815], [-.31, .775], [-.2, .69], [-.08, .59], [.05, .535], [.2, .52],
   [.34, .54], [.43, .61], [.49, .72], [.55, .80], [.66, .835], [.85, .835], [1.07, .80], [1.26, .74], [1.43, .65], [1.58, .56], [1.74, .475], [1.855, .425]]);
-const podTop = curve([[.75, .80], [.96, .812], [1.2, .762], [1.41, .672]]);
+/** Meia largura da carroceria vista de cima, já com a frente arredondada. */
+const plan = x => halfWidth(x) * Math.max(0, 1 - Math.max(0, (x - 1.105) / (NOSE - 1.105)) ** 3.2) ** (1 / 3.2);
+const corner = x => .016 + .06 * smooth(-1.94, -1.5, x) * (1 - .62 * smooth(1.27, 1.42, x));
 
 /** Altura do capô, para-lamas e tampa traseira em um ponto da planta. */
 export function deckY(x, z) {
@@ -20,19 +22,16 @@ export function deckY(x, z) {
   let y = centre(x) + (edge(x) - centre(x)) * a * a;
   // Canto de cima da traseira: a tampa cai em arco até a lateral
   if (x < -1.35) { const d = Math.max(0, Math.abs(z) - .50) / .17; y -= smooth(-1.35, -1.86, x) * .05 * d * d * d; }
-  const dz = (Math.abs(z) - HEAD.z) / .135;
-  const soft = .012 + .34 * smooth(.72, 1.05, dz); // o degrau existe só na boca do farol; o flanco externo desce suave
-  if (x > .75 && x < HEAD.x + soft && Math.abs(dz) < 1.6) {
-    // "Casulo" do farol: lombo que nasce no para-lama e termina na lente.
-    const pod = podTop(x) - .115 * (1 - Math.sqrt(Math.max(0, 1 - Math.min(1, dz * dz)))) - Math.max(0, Math.abs(dz) - 1) * .2;
-    const k = .022, h = Math.max(k - Math.abs(y - pod), 0) / k;
-    const top = Math.max(y, pod) + h * h * k / 4;
-    y += (top - y) * smooth(.75, 1.07, x) * (1 - smooth(HEAD.x - .002, HEAD.x + soft, x));
-  }
-  if (x > HEAD.x - .002) {
-    // Concha escavada à frente do farol.
-    const w = dz > 0 ? 1 - smooth(.6, 1.02, dz) : 1 - smooth(.6, 1.3, -dz);
-    y -= .17 * w * smooth(HEAD.x - .002, HEAD.x + .012, x) * (1 - smooth(1.46, 1.80, x));
+  // Farol: um volume liso sobe no para-lama e termina no aro. Adiante dele, uma concha limpa desce até o para-choque:
+  // para dentro ela se abre para o capô; para fora a parede do para-lama continua e protege o farol.
+  if (x > .8) {
+    const az = Math.abs(z), d = az - HEAD.z, f = x - HEAD.x;
+    // O lombo tem o mesmo arco do aro, com um vale raso de cada lado; o degrau existe só atrás do farol e em volta a chapa desce aos poucos
+    const e = Math.exp(-((d / .082) ** 2)), grow = smooth(.95, 1.38, x) * (1 - smooth(1.40, 1.74, x)), valley = d < 0 ? .017 * (smooth(-.5, -.1, d) + smooth(-.27, -.09, d)) : .026;
+    const step = smooth(0, .010 + .20 * smooth(.066, .19, Math.abs(d)), f);
+    const rim = (plan(x) - az) / Math.hypot(1, (plan(x + .004) - plan(x - .004)) / .008) - corner(x); // distância até a borda, medida de través
+    const open = (1 - smooth(.035 + .1 * f, .165 + .3 * f, -d)) * smooth(.008, .075 + .12 * Math.max(0, f - .05), rim);
+    y += grow * (.022 * e * (1 - step) - valley * (1 - e * (1 - step))) - .152 * (1 - smooth(1.42, 1.79, x)) * open * step;
   }
   return y;
 }
@@ -52,7 +51,7 @@ function outline(step) {
   const out = [raw[0]]; let acc = 0;
   for (let i = 1; i <= N; i++) {
     acc += Math.hypot(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1]);
-    if (acc >= step) { out.push(raw[i]); acc = 0; }
+    if (acc >= step * (step < .012 && raw[i][0] > 1.22 && raw[i][0] < 1.58 ? .45 : 1)) { /* malha mais fina em volta do farol */ out.push(raw[i]); acc = 0; }
   }
   if (acc > step / 3) out.push(raw[N]); else out[out.length - 1] = raw[N];
   return out.map((p, i) => {
@@ -62,10 +61,9 @@ function outline(step) {
   });
 }
 
-const bottom = curve([[-1.92, .36], [-1.43, .358], [-1.36, .295], [-.8, .262], [.8, .255], [1.35, .262], [1.855, .238]]);
+const bottom = curve([[-1.92, .36], [-1.43, .358], [-1.36, .295], [-.8, .262], [.8, .255], [1.35, .246], [1.6, .214], [1.855, .203]]); // na frente a saia desce até perto do chão
 // Saia traseira: mais baixa no meio, atrás da placa, e sobe para os lados
 const skirt = o => bottom(o.x) - .034 * smooth(-1.5, -1.8, o.x) * (1 - smooth(.18, .46, o.z));
-const corner = x => .016 + .06 * smooth(-1.94, -1.5, x) * (1 - .45 * smooth(1.44, 1.82, x));
 
 /** Deslocamento lateral da parede: volume dos para-lamas, vinco e recuo inferior. */
 const sillLine = x => .465 + .036 * (x + .56) / 1.27;
@@ -135,10 +133,10 @@ export const EXH = { y: .366, z: .45, r: .052 };
 const cowlX = z => .80 - .17 * (z / .66) ** 2;
 
 export function buildBody(M) {
-  const half = outline(.0115), n = half.length, C = 76, V = 64;
+  const half = outline(.0115), n = half.length, C = 124, V = 64;
   const pos = [], idx = [];
   const inner = half.map(o => { const r = corner(o.x) + .03 * smooth(-1.4, -1.75, o.x) * o.nz ** 2; return [o.x - o.nx * r, Math.max(0, o.z - o.nz * r), r]; });
-  inner.forEach(([x, z]) => { for (let j = 0; j <= C; j++) { const b = (j / C) * 2 - 1; pos.push(x, deckY(x, z * b), z * b); } });
+  inner.forEach(([x, z]) => { for (let j = 0; j <= C; j++) { const t = (j / C) * 2 - 1, b = Math.sign(t) * (1 - (1 - Math.abs(t)) ** 1.5); pos.push(x, deckY(x, z * b), z * b); } });
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < C; j++) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); }
   for (const s of [1, -1]) {
     const base = pos.length / 3;
@@ -189,20 +187,17 @@ export function buildBody(M) {
     return Array.from({ length: k }, (_, j) => [a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k]);
   });
   g.add(mesh(tube(dense(roundPolyPath(HOOD, .075), true).map(on), .0028, { closed: true, seg: 260, radial: 5 }), M.gap));
-  const tailX = z => half.reduce((a, b) => b.x < 0 && Math.abs(b.z - Math.abs(z)) < Math.abs(a.z - Math.abs(z)) ? b : a, half[n - 1]).x + .024;
-  const lidPath = dense([[-1.87, -.462], ...roundPolyPath(LID, .02).slice(9, 27), [-1.87, .462]], false).filter(p => p[0] > tailX(p[1]) - .004);
-  g.add(mesh(tube(lidPath.map(on), .0032, { seg: 200, radial: 5 }), M.gap));
-  // Aba da tampa do motor: avança sobre o painel, com uma fresta escura e o trinco embaixo
-  const LIP = .462, prof = [[.075, -.004], [.05, .0045], [.01, .011], [-.014, .0105], [-.0225, .006], [-.026, -.002], [-.025, -.036], [-.021, -.043], [-.012, -.046], [.03, -.046]];
-  const lip = Array.from({ length: 53 }, (_, i) => {
-    const q = i / 26 - 1, z = LIP * Math.sign(q) * (1 - (1 - Math.abs(q)) ** 1.6), e = Math.sqrt(1 - Math.max(0, 1 - (LIP - Math.abs(z)) / .012) ** 2), x = tailX(z) - .024;
-    return prof.map(([d, h]) => [x + .03 + (d - .03) * (.72 + .28 * e), deckY(Math.max(x + d, x + .01), z) - .018 + (h + .018) * (.45 + .55 * e), z]);
-  });
-  const cap = k => { const r = lip[k], c = r.reduce((a, b) => a.map((v, n) => v + b[n] / r.length), [0, 0, 0]); return r.map(() => c); };
-  const flap = mesh(grid([cap(0), ...lip, cap(52)], { flip: true }), M.paint); flap.name = 'Aba da tampa'; g.add(flap);
-  const slot = [-.040, -.060].map(h => Array.from({ length: 41 }, (_, i) => { const z = (i / 20 - 1) * (LIP - .03), x = tailX(z) - .024; return [x + RECESS - .0035, deckY(x + .01, z) + h, z]; }));
-  g.add(mesh(grid(slot, { flip: true }), M.gap));
-  { const x = tailX(0) - .024, y = deckY(x + .01, 0) - .056; g.add(mesh(new RoundedBoxGeometry(.012, .008, .07, 3, .003), M.steelDark, x + .016, y, 0), mesh(new THREE.CylinderGeometry(.007, .007, .016, 18).rotateZ(Math.PI / 2), M.steelDark, x + .012, y + .006, 0)); }
+  // A tampa do motor é parte do próprio contorno: a junta corre pelo teto, dobra a quina e segue por baixo do rebordo do painel
+  const tailAt = z => half.reduce((m, o, k) => o.x < -1.8 && Math.abs(o.z - Math.abs(z)) < Math.abs(half[m].z - Math.abs(z)) ? k : m, n - 1);
+  const shoulder = (z, down) => { // ponto da quina traseira: 0 a 1 percorre a curva, depois desce em metros
+    const k = tailAt(z), o = half[k], [x, , r] = inner[k], top = deckY(x, z), a = Math.min(1, down) * Math.PI / 2, y = top - r * .9 * (1 - Math.cos(a)) - Math.max(0, down - 1);
+    return [x + o.nx * (r * Math.sin(a) + sideOut(o.x, y, o.nz) * Math.min(1, down) - tailRecess(o, y, top) + .0005), y, z];
+  };
+  const JOINT = .462, edgeX = inner[tailAt(JOINT)][0], fold = [0, .25, .5, .75, 1, 1.008, 1.014, 1.020, 1.027, 1.034].map(d => shoulder(JOINT, d)), side = s => fold.map(([x, y, z]) => [x, y, s * z]);
+  const top = dense([[edgeX + .01, -JOINT], ...roundPolyPath(LID, .02).slice(9, 27), [edgeX + .01, JOINT]], false).filter(p => p[0] > edgeX + .004);
+  const joint = mesh(tube([...side(-1).reverse(), ...top.map(on), ...side(1)], .0028, { seg: 320, radial: 6 }), M.gap); joint.name = 'Junta da tampa'; g.add(joint);
+  g.add(mesh(tube(Array.from({ length: 61 }, (_, i) => shoulder((i / 30 - 1) * JOINT, 1.034)), .0034, { seg: 120, radial: 6 }), M.gap));
+  { const [x, y] = shoulder(0, 1.046); g.add(mesh(new RoundedBoxGeometry(.010, .010, .05, 3, .003), M.steelDark, x - .003, y, 0)); } // trinco
   // Dobradiças da tampa: duas folhas arredondadas, largas no pino e afinando até a ponta redonda
   const leaf = new THREE.Shape(); leaf.moveTo(0, -.021); leaf.bezierCurveTo(.016, -.021, .026, -.012, .046, -.0105); leaf.absarc(.046, 0, .0105, -Math.PI / 2, Math.PI / 2); leaf.bezierCurveTo(.026, .012, .016, .021, 0, .021);
   const leafG = new THREE.ExtrudeGeometry(leaf, { depth: .002, bevelSize: .002, bevelThickness: .002, bevelSegments: 4, curveSegments: 20 }).rotateX(-Math.PI / 2);
@@ -262,8 +257,9 @@ export function buildWindshield(M) {
     g.add(mesh(new THREE.CylinderGeometry(.013, .016, .03, 14), M.rubber, a[0] + .04, a[1] + .012, a[2]));
   }
   const m = glassPoint(0, .86);
-  const mir = mesh(new RoundedBoxGeometry(.02, .062, .204, 5, .009), M.rubber, m[0] - .085, m[1] - .02, 0); mir.rotation.z = -.15; g.add(mir);
-  const face = mesh(new THREE.BoxGeometry(.002, .05, .188), M.mirror, m[0] - .096, m[1] - .021, 0); face.rotation.z = -.15; g.add(face);
+  const pill = (h, w, r) => new THREE.Shape(roundPolyPath([[-w, -h], [w, -h], [w, h], [-w, h]], r, 14).map(([z, y]) => new THREE.Vector2(z, y * (1 + .07 * (1 - (z / w) ** 2)))));
+  const mir = mesh(new THREE.ExtrudeGeometry(pill(.026, .097, .019), { depth: .010, bevelSize: .005, bevelThickness: .005, bevelSegments: 5 }).translate(0, 0, -.005).rotateY(-Math.PI / 2), M.rubber, m[0] - .085, m[1] - .02, 0); mir.rotation.z = -.15; g.add(mir);
+  const face = mesh(new THREE.ShapeGeometry(pill(.0245, .0945, .018)).rotateY(-Math.PI / 2), M.mirror, m[0] - .0955, m[1] - .0216, 0); face.rotation.z = -.15; g.add(face);
   g.add(mesh(tube([[m[0] - .075, m[1], 0], [m[0] - .03, m[1] + .03, 0]], .006), M.rubber));
   return g;
 }
