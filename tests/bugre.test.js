@@ -339,6 +339,13 @@ test('tampa do motor: fechada fica rente, abre girando na dobradiça sem encosta
   assert.equal(car.slots.engine, undefined, 'o motor só é montado ao abrir'); assert.ok(Math.abs(ray(-1.55, .3) - deckY(-1.55, .3)) < .002); assert.ok(Math.abs(ray(-1.55, .1) - deckY(-1.55, .1) - .0022) < .001, 'a faixa anda com a tampa');
   const closed = box(lid); car.opened = true; car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.setLid(1); car.updateMatrixWorld(true); const open = box(lid);
   assert.ok(open.max.y > closed.max.y + .4 && open.max.x < -1.2); assert.ok(car.slots.engine.g.visible);
-  const v = new Vector3(); let n = 0; car.slots.engine.g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x)); if (v.y > deckY(v.x, v.z) - .024 || v.x < -1.86 || v.x > -1.33 || Math.abs(v.z) > .445 || v.y < .37) n++; } }); assert.equal(n, 0, 'motor fora do cofre');
+  const v = new Vector3(); let n = 0; for (const e of [{}, ...['ej22', 'ej25', 'ej20', 'ej25d'].flatMap(engine => ['sem', 'com', 'intercooler'].map(turbo => ({ engine, turbo })))]) { car.apply({ ...DEFAULTS, ...e }); car.updateMatrixWorld(true); car.slots.engine.g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x)); if (v.y > deckY(v.x, v.z) - .024 || v.x < -1.86 || v.x > -1.33 || Math.abs(v.z) > .445 || v.y < .37) n++; } }); assert.equal(n, 0, 'motor fora do cofre: ' + JSON.stringify(e)); }
   car.apply({ ...DEFAULTS, tailFit: 'embutida' }); assert.ok(car.slots.lid.g.rotation.z < -1, 'trocar outra peça não fecha a tampa'); car.setLid(0); assert.ok(Math.abs(car.slots.lid.g.rotation.z) < 1e-9); assert.ok(!car.slots.engine.g.visible);
+});
+test('motor: as opções do Subaru só valem com o Subaru, e a turbina aparece quando escolhida', () => {
+  const shown = c => FIELDS.filter(f => f.when).map(f => f.when({ ...DEFAULTS, ...c })); assert.deepEqual(shown({}), [false, false]); assert.deepEqual(shown({ engine: 'ej22' }), [true, true]);
+  assert.ok(!summary(DEFAULTS).includes('Turbo')); assert.ok(summary({ ...DEFAULTS, engine: 'ej20', turbo: 'com' }).includes('Turbo: Turbo'));
+  const car = new Car(); car.opened = true; const has = (c, m) => { car.apply({ ...DEFAULTS, ...c }); let n = 0; car.slots.engine.g.traverse(o => { if (o.material === car.M[m]) n++; }); return n; };
+  assert.equal(has({ engine: 'ej22', turbo: 'sem' }, 'engIron'), 0); assert.ok(has({ engine: 'ej22', turbo: 'com' }, 'engIron') > 0); assert.equal(has({ engine: 'fusca', turbo: 'com' }, 'engIron'), 0);
+  car.apply({ ...DEFAULTS, engine: 'ej25', hoseColor: '#1747c4', engineColor: '#b21f2a' }); assert.equal(car.M.engHose.color.getHexString(), '1747c4'); assert.equal(car.M.engPaint.color.getHexString(), 'b21f2a');
 });
