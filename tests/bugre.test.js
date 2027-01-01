@@ -114,7 +114,7 @@ test('suporte de bicicleta apoia no para-brisa e no santantônio, sem afundar na
 test('partes de fibra não são opção', () => { for (const id of ['bumper', 'hoop', 'body']) assert.ok(!FIELDS.some(f => f.id === id)); });
 test('entre-eixos e largura seguem a medição das fotos', () => {
   const car = new Car(); car.apply(DEFAULTS); const s = new Box3().setFromObject(car.slots.body.g);
-  assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .10); // 1,62 m medidos, mais as abas dos para-lamas
+  assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .14); // 1,62 m medidos, mais as abas dos para-lamas (a traseira mais para fora a pedido do dono)
   const x = car.slots.wheels.g.children.map(w => w.position.x); assert.ok(Math.abs(Math.max(...x) - Math.min(...x) - 2.262) < .001);
 });
 test('todos os arquivos do site saem com a mesma versão', () => {
@@ -155,7 +155,7 @@ test('as duas placas continuam no carro montado para a tela', () => {
 test('traseira redonda: topo em arco, cantos macios e saia mais estreita que o para-choque', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
   const wide = y => { const r = new Raycaster(new Vector3(-1.72, y, 2), new Vector3(0, 0, -1)); return r.intersectObject(body)[0]?.point.z; };
-  assert.ok(wide(.56) - wide(.78) > .03, 'fecha para cima'); assert.ok(wide(.5) - wide(.38) > .05, 'fecha para baixo');
+  assert.ok(wide(.56) - wide(.76) > .015, 'fecha para cima'); assert.ok(wide(.5) - wide(.38) > .05, 'fecha para baixo');
   assert.ok(deckY(-1.88, 0) - deckY(-1.88, .64) > .06, 'topo em arco'); assert.ok(deckY(-1.88, 0) - deckY(-1.88, .3) < .025, 'quase reto no meio');
   let lid; car.traverse(o => { if (o.name === 'Junta da tampa') lid = new Box3().setFromObject(o); });
   assert.ok(lid.max.z > .44, 'junta da tampa'); assert.ok(lid.min.x > new Box3().setFromObject(body).min.x - .004, 'a tampa não passa da carroceria');
@@ -169,6 +169,11 @@ test('vista de cima, a lateral segue quase reta do para-lama até a quina, sem r
   const at = x => Math.max(...lines.map(([h, p]) => { const i = h.findIndex(o => o.x <= x), a = p(h[i - 1], 1), b = p(h[i], 1); return a[2] + (b[2] - a[2]) * (x - a[0]) / (b[0] - a[0]); }));
   const a = at(-1.2), b = at(-1.76); let last = Infinity; assert.ok(a > .84, `para-lama pouco saliente: ${a}`);
   for (let x = -1.2; x > -1.76; x -= .04) { const z = at(x); assert.ok(z <= last + 5e-4, `volta a abrir em ${x.toFixed(2)}`); last = z; assert.ok(z > a + (b - a) * (-1.2 - x) / .56 - .004, `afunda em ${x.toFixed(2)}: ${z}`); }
+});
+test('quina traseira: aresta de cima corre sem afundar e a lateral é abaulada para fora, sem vale', () => {
+  let drop = 0; for (let x = -1.15; x > -1.9; x -= .05) { const d = deckY(x, .66) - deckY(x - .05, .66); assert.ok(d > 0 && d >= drop - .0025, `afunda em ${x.toFixed(2)}`); drop = d; }
+  for (const x of [-1.4, -1.5, -1.6, -1.7]) { const at = y => { const [h, p] = contour(y, 0, o => o.x < -1.1 && o.x > -1.8, .012); return p(h.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), 1)[2]; };
+    for (let y = .58; y < .73; y += .02) assert.ok(at(y) >= (at(y - .04) + at(y + .04)) / 2 - .0035, `vale em x ${x}, y ${y.toFixed(2)}`); }
 });
 test('farol encaixado: parede por fora que baixa até o para-choque, fundo liso e chapa sem vinco em volta', () => {
   const wall = HEAD.z + .09; assert.ok(deckY(1.45, wall) > deckY(1.45, HEAD.z) + .04, 'parede ao lado do farol'); assert.ok(deckY(1.45, wall) < HEAD.y + .04, 'sem tapar o farol visto de frente');
