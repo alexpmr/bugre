@@ -5,7 +5,7 @@ import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, DEFAULTS, FIELDS, PRESETS, sanitize, summary } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
-import { deckY } from '../js/car/body.js';
+import { contour, deckY } from '../js/car/body.js';
 
 test('toda opção padrão existe no catálogo', () => {
   assert.deepEqual(Object.keys(DEFAULTS).sort(), FIELDS.map(f => f.id).sort());
@@ -113,7 +113,7 @@ test('suporte de bicicleta apoia no para-brisa e no santantônio, sem afundar na
 test('partes de fibra não são opção', () => { for (const id of ['bumper', 'hoop', 'body']) assert.ok(!FIELDS.some(f => f.id === id)); });
 test('entre-eixos e largura seguem a medição das fotos', () => {
   const car = new Car(); car.apply(DEFAULTS); const s = new Box3().setFromObject(car.slots.body.g);
-  assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .08);
+  assert.ok(Math.abs(s.max.z - s.min.z - 1.62) < .10); // 1,62 m medidos, mais as abas dos para-lamas
   const x = car.slots.wheels.g.children.map(w => w.position.x); assert.ok(Math.abs(Math.max(...x) - Math.min(...x) - 2.262) < .001);
 });
 test('todos os arquivos do site saem com a mesma versão', () => {
@@ -161,4 +161,10 @@ test('traseira redonda: topo em arco, cantos macios e saia mais estreita que o p
 test('para-lama traseiro sai sobre o pneu original', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body, tyre = 0; car.traverse(o => { if (o.name === 'Carroceria') body = o; if (o.isMesh && o.material === car.M.tyre) { const b = new Box3().setFromObject(o); if (b.max.x < 0) tyre = Math.max(tyre, b.max.z); } });
   const z = new Raycaster(new Vector3(-1.09, .66, 2), new Vector3(0, 0, -1)).intersectObject(body)[0].point.z; assert.ok(z > tyre - .012, `${z} ${tyre}`);
+});
+test('vista de cima, a lateral segue quase reta do para-lama até a quina, sem reentrância', () => {
+  const lines = [.48, .52, .56, .6, .64, .68, .72, .76].map(y => contour(y, 0, o => o.x < -1.15 && o.x > -1.79, .02));
+  const at = x => Math.max(...lines.map(([h, p]) => { const i = h.findIndex(o => o.x <= x), a = p(h[i - 1], 1), b = p(h[i], 1); return a[2] + (b[2] - a[2]) * (x - a[0]) / (b[0] - a[0]); }));
+  const a = at(-1.2), b = at(-1.76); let last = Infinity; assert.ok(a > .84, `para-lama pouco saliente: ${a}`);
+  for (let x = -1.2; x > -1.76; x -= .04) { const z = at(x); assert.ok(z <= last + 5e-4, `volta a abrir em ${x.toFixed(2)}`); last = z; assert.ok(z > a + (b - a) * (-1.2 - x) / .56 - .004, `afunda em ${x.toFixed(2)}: ${z}`); }
 });

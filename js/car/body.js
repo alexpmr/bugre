@@ -8,7 +8,7 @@ export const WHEEL = { front: 1.131, rear: -1.131, y: 0.31, z: 0.785, r: 0.31 };
 export const HEAD = { x: 1.41, y: 0.565, z: 0.565 };
 
 const NOSE = 1.855, TAIL = -1.92;
-const halfWidth = curve([[-1.92, .700], [-1.7, .724], [-1.5, .756], [-1.13, .785], [-.4, .76], [.15, .745], [.7, .755], [1.07, .77], [1.855, .765]]);
+const halfWidth = curve([[-1.92, .700], [-1.7, .738], [-1.5, .766], [-1.13, .788], [-.4, .76], [.15, .745], [.7, .755], [1.07, .77], [1.855, .765]]);
 const centre = curve([[-1.92, .868], [-1.6, .895], [-1.3, .905], [-1.0, .91], [.7, .85], [.889, .815], [1.2, .72], [1.59, .55], [1.75, .475], [1.855, .425]]);
 export const edge = curve([[-1.92, .802], [-1.75, .842], [-1.6, .864], [-1.1, .892], [-.75, .855], [-.42, .815], [-.31, .775], [-.2, .69], [-.08, .59], [.05, .535], [.2, .52],
   [.34, .54], [.43, .61], [.49, .72], [.55, .80], [.66, .835], [.85, .835], [1.07, .80], [1.26, .74], [1.43, .65], [1.58, .56], [1.74, .475], [1.855, .425]]);
@@ -71,11 +71,13 @@ const corner = x => .016 + .06 * smooth(-1.94, -1.5, x) * (1 - .45 * smooth(1.44
 const sillLine = x => .465 + .036 * (x + .56) / 1.27;
 function sideOut(x, y, nz = 1) {
   let o = 0;
-  const flare = (wx, amp, wide) => { const r = Math.hypot(x - wx, y - .3); return amp * Math.exp(-(((r - .37) / (r < .37 ? .2 : wide)) ** 2)) * smooth(.24, .42, y); };
-  o += flare(WHEEL.rear, .02, .085) + flare(WHEEL.front, .022, .11);
+  const flare = (wx, amp, wide, r = Math.hypot(x - wx, y - .3)) => amp * Math.exp(-(((r - .37) / (r < .37 ? .2 : wide)) ** 2)) * smooth(.24, .42, y);
+  // Atrás da roda traseira o arco do para-lama se alonga e some aos poucos, para a lateral seguir quase reta até a quina
+  const back = (cy, k) => Math.hypot((x + 1.09) * (x < -1.09 ? k : 1), y - cy), fade = 1 - Math.min(1, Math.max(0, -1.18 - x) / .64) ** 1.15;
+  o += flare(WHEEL.rear, .02, .11, back(.3, .62)) * fade + flare(WHEEL.front, .022, .11);
   // Aba do para-lama dianteiro: faixa em volta do arco que sai para cobrir o pneu
   o += .046 * (1 - smooth(.385, .485, Math.hypot(x - 1.112, y - .29))) * smooth(.12, .26, y);
-  o += .034 * (1 - smooth(.385, .475, Math.hypot(x + 1.09, y - .29))) * smooth(.12, .26, y); // e a da roda traseira, mais discreta
+  o += .050 * fade * (1 - smooth(.375, .50, back(.29, .62))) * smooth(.12, .26, y); // e a da roda traseira
   // Sulco lateral: nasce raso junto à roda dianteira, afunda para trás e termina num corte inclinado
   const line = sillLine(x), cut = -.53 - (line - y) * .5;
   o -= (.002 + .03 * smooth(.72, -.5, x)) * (1 - smooth(line - .012, line, y)) * smooth(cut - .008, cut + .026, x) * (1 - smooth(.70, .76, x));
