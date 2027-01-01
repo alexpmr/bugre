@@ -281,3 +281,10 @@ test('farolete dianteiro: lente com relevo sobre base clara e parafusos no fundo
   const car = new Car(); car.apply(DEFAULTS); const g = car.slots.small.g.children, count = n => g.filter(o => o.name === n).length; assert.equal(count('Farolete'), 2); assert.equal(count('Base do farolete'), 2);
   const uv = g.find(o => o.name === 'Farolete').geometry.attributes.uv; assert.ok(Math.max(...uv.array) <= 1 && Math.min(...uv.array) >= 0);
 });
+test('roda gaúcha: seis braços, seis janelas, aba lisa e cromado que só os braços perdem quando a cor muda', () => {
+  const car = new Car(); car.apply({ ...DEFAULTS, wheel: 'gaucha' }); car.updateMatrixWorld(true); const w = car.slots.wheels.g.children[0], M = car.M, ray = new Raycaster(), o = new Vector3(), d = new Vector3();
+  const depth = (r, a) => { o.set(r * Math.cos(a), r * Math.sin(a), .3).applyMatrix4(w.matrixWorld); d.set(0, 0, -1).transformDirection(w.matrixWorld); ray.set(o, d); return ray.intersectObject(w, true)[0].distance - .3; };
+  const open = Array.from({ length: 180 }, (_, i) => depth(.112, i * Math.PI / 90) > .11), edges = open.filter((v, i) => v !== open.at(i - 1)).length; assert.equal(edges, 12);
+  const lip = Array.from({ length: 24 }, (_, i) => depth(.187, i * Math.PI / 12)); assert.ok(Math.max(...lip) - Math.min(...lip) < 1e-3);
+  assert.equal(M.rimCast.metalness, 1); assert.ok(M.rimPolish.roughness < .1); car.apply({ ...DEFAULTS, wheel: 'gaucha', rimColor: '#b3202a' }); assert.equal(M.rimCast.color.getHexString(), 'b3202a'); assert.ok(M.rimCast.metalness < .5); assert.equal(M.rimPolish.metalness, 1);
+});
