@@ -252,3 +252,8 @@ test('pneu tem sulcos de verdade, lateral abaulada e a medida certa escrita', ()
   const top = z => new Raycaster(new Vector3(c.x, 2, c.z + z), new Vector3(0, -1, 0)).intersectObject(w, true)[0].point.y; assert.ok(top(-.115) - top(-.0305 - .0135) > -.01);
   const ys = Array.from({ length: 80 }, (_, i) => top(-.03 - i * .0018)); assert.ok(Math.max(...ys) - Math.min(...ys) > .005, 'sulco fundo'); assert.ok(Math.max(...ys) < 2 * WHEEL.r + .006);
 });
+test('quina de cima da traseira é abaulada: o topo cai em curva até a lateral, sem canto vivo', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
+  const wide = (x, y) => new Raycaster(new Vector3(x, y, 2), new Vector3(0, 0, -1)).intersectObject(body, false)[0].point.z;
+  for (const [x, min] of [[-1.4, .07], [-1.6, .07], [-1.75, .05]]) { const top = new Raycaster(new Vector3(x, 2, .5), new Vector3(0, -1, 0)).intersectObject(body, false)[0].point.y; assert.ok(wide(x, top - .14) - wide(x, top - .025) > min, `arredonda em ${x}: ${(wide(x, top - .14) - wide(x, top - .025)).toFixed(3)}`); }
+});

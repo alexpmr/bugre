@@ -105,7 +105,7 @@ function sideOut(x, y, nz = 1) {
 const RECESS = .026;
 function tailRecess(o, y, top) {
   if (o.x > -1.6) return 0;
-  const r = .06, a = y - top + .034 + r, b = o.z - .664 + .055 * smooth(.58, .82, y) + r, d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
+  const r = .085, a = y - top + .034 + r, b = o.z - .664 + .055 * smooth(.58, .82, y) + r, d = Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r;
   return RECESS * (1 - smooth(-.016, .002, d)) * smooth(.555, .575, y);
 }
 
@@ -159,9 +159,10 @@ export const EXH = { y: .366, z: .45, r: .052 };
 const cowlX = z => .797 - .170 * (z / .66) ** 2;
 
 export function buildBody(M, c = {}) {
-  const half = outline(.0115), n = half.length, C = 136, V = 70, A = 14; // A: fileiras do canto redondo entre o topo e a lateral
+  const half = outline(.0115), n = half.length, C = 136, V = 76, A = 20; // A: fileiras do canto redondo entre o topo e a lateral
   const pos = [], idx = [];
-  const inner = half.map(o => { const c = corner(o.x), r = c + (o.x < -1 ? Math.max(0, .076 + .062 * smooth(-1.2, -1.62, o.x) - c) * o.nz ** 2 : 0); return [o.x - o.nx * r, Math.max(0, o.z - o.nz * r), r]; });
+  // Raio do canto entre o topo e a lateral: abre atrás da cabine e, na quina, fica menor que a curva vista de cima, para a chapa não dobrar sobre si
+  const inner = half.map(o => { const c = corner(o.x), R = .076 + .104 * smooth(-1.04, -1.42, o.x) - .064 * smooth(-1.52, -1.79, o.x), r = c + (o.x < -1 ? Math.max(0, R - c) * Math.abs(o.nz) ** 1.5 : 0); return [o.x - o.nx * r, Math.max(0, o.z - o.nz * r), r]; });
   inner.forEach(([x, z]) => { for (let j = 0; j <= C; j++) { const t = (j / C) * 2 - 1, b = Math.sign(t) * (1 - (1 - Math.abs(t)) ** 1.95); pos.push(x, deckY(x, z * b), z * b); } });
   for (let i = 0; i < n - 1; i++) for (let j = 0; j < C; j++) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); }
   for (const s of [1, -1]) {
