@@ -29,6 +29,8 @@ O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aume
 | `js/car/parts.js` | rodas, faróis, lanternas, para-choques (fixos), painel, retrovisores, capota e suporte de bicicleta |
 | `js/car/body.js` | carroceria, para-brisa, santantônio e cabine |
 | `js/viewer.js` | câmera, luz e miniaturas |
+| `js/wind.js` | túnel de vento: transforma o carro montado em cubos e desenha a fumaça |
+| `js/flow.js` | cálculo aproximado do ar em volta do carro, em segundo plano |
 | `js/app.js` | interface |
 
 Para criar uma opção, acrescente uma linha em `js/catalog.js` e, se for uma peça nova, a geometria em `js/car/parts.js`.
