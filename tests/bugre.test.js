@@ -372,3 +372,15 @@ test('tampa do motor aberta: passa um pouco da vertical, não encosta em capota 
     for (const n of ['hoop', 'roof', 'rack']) each(car.slots[n].g, p => { const i = Math.round(p.y * 50); if (Math.abs(p.z) < .5 && front[i] !== undefined) gap = Math.min(gap, p.x - front[i]); }); assert.ok(gap > .01, `${roof} ${rack} ${k}: ${gap}`);
   } }
 });
+test('carroceria transparente: mostra a mecânica, acompanha rebaixamento e motor e volta ao normal sem sobras', () => {
+  const car = new Car(), v = new Vector3(), wraps = () => { let n = 0; car.traverse(o => { if (o.material?.transparent && !Object.values(car.M).includes(o.material)) n++; }); return n; };
+  car.apply(DEFAULTS); const before = voxels(car, tunnel(.1)); assert.equal(car.slots.chassis, undefined, 'só monta quando pedem');
+  car.strip(DEFAULTS); car.setXray(1); assert.ok(car.slots.chassis.g.visible && car.slots.axles.g.visible && car.slots.engine.g.visible && car.slots.tank.g.visible); assert.ok(wraps() > 20);
+  for (const c of [{}, { dropF: '8', dropR: '8', engine: 'ej25d', turbo: 'com' }, { dropF: '8', trackF: '40', trackR: '40' }]) {
+    const cfg = { ...DEFAULTS, ...c }, plain = new Car(); car.apply(cfg); plain.apply(cfg); assert.deepEqual(car.fenders, plain.fenders, 'o ajuste do para-lama não muda'); car.updateMatrixWorld(true);
+    for (const n of ['chassis', 'axles']) { let low = 9; car.slots[n].g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x + v.y + v.z)); low = Math.min(low, v.y); assert.ok(v.x > -2.0 && v.x < 2.0 && Math.abs(v.z) < .80, `${n} ${v.toArray()}`); } }); assert.ok(low > .03, `${n} acima do chão: ${low}`); }
+    assert.ok(wraps() > 20, 'continua transparente depois de mudar uma peça');
+  }
+  car.apply(DEFAULTS); car.setXray(0); assert.equal(wraps(), 0); assert.ok(!car.slots.chassis.g.visible && !car.slots.engine.g.visible); let extra = 0; car.traverse(o => { if (o.name === 'Profundidade') extra++; }); assert.equal(extra, 0);
+  const slots = car.slots; for (const n of ['engine', 'tank']) slots[n].g.removeFromParent(); assert.deepEqual(voxels(car, tunnel(.1)), before, 'a mecânica escondida não entra no túnel de vento');
+});
