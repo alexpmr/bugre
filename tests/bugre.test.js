@@ -5,7 +5,7 @@ import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, PRESETS, sanitize, summary, wired } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
-import { contour, deckY } from '../js/car/body.js';
+import { HEAD, contour, deckY } from '../js/car/body.js';
 import { steeringWheel } from '../js/car/parts.js';
 
 test('toda opção padrão existe no catálogo', () => {
@@ -170,11 +170,10 @@ test('vista de cima, a lateral segue quase reta do para-lama até a quina, sem r
   const a = at(-1.2), b = at(-1.76); let last = Infinity; assert.ok(a > .84, `para-lama pouco saliente: ${a}`);
   for (let x = -1.2; x > -1.76; x -= .04) { const z = at(x); assert.ok(z <= last + 5e-4, `volta a abrir em ${x.toFixed(2)}`); last = z; assert.ok(z > a + (b - a) * (-1.2 - x) / .56 - .004, `afunda em ${x.toFixed(2)}: ${z}`); }
 });
-test('farol encaixado: parede do para-lama por fora, concha limpa na frente e chapa lisa em volta', () => {
-  for (const x of [1.44, 1.5, 1.56, 1.62]) assert.ok(deckY(x, x < 1.6 ? .70 : .665) > deckY(x, .565) + .04, `sem parede em x ${x}`);
-  assert.ok(deckY(1.44, .70) > .58, 'a parede cobre a metade de baixo do farol');
-  for (let x = 1.43; x < 1.62; x += .02) assert.ok(deckY(x, .565) < .50, `concha tampada em x ${x.toFixed(2)}`);
-  for (const x of [1.2, 1.3, 1.4]) for (let z = .36; z <= .68; z += .01) { const c = deckY(x, z - .02) + deckY(x, z + .02) - 2 * deckY(x, z); assert.ok(Math.abs(c) < .012, `vinco em x ${x}, z ${z.toFixed(2)}: ${c}`); }
+test('farol encaixado: parede por fora que baixa até o para-choque, fundo liso e chapa sem vinco em volta', () => {
+  const wall = HEAD.z + .09; assert.ok(deckY(1.45, wall) > deckY(1.45, HEAD.z) + .04, 'parede ao lado do farol'); assert.ok(deckY(1.45, wall) < HEAD.y + .04, 'sem tapar o farol visto de frente');
+  for (let x = 1.43, last = 9; x < 1.62; x += .02) { assert.ok(deckY(x, HEAD.z) < .50, `fundo tampado em x ${x.toFixed(2)}`); const y = deckY(x, wall - (x - 1.43) * .3); assert.ok(y < last + .002, 'a borda só desce'); last = y; }
+  for (const x of [1.2, 1.3, 1.34]) for (let z = .36; z <= .68; z += .01) { const c = deckY(x, z - .02) + deckY(x, z + .02) - 2 * deckY(x, z); assert.ok(Math.abs(c) < .012, `vinco em x ${x}, z ${z.toFixed(2)}: ${c}`); }
 });
 test('capotas: dianteira até o arco, traseira do arco para trás e completa com as duas', () => {
   const span = roof => { const car = new Car(); car.apply({ ...DEFAULTS, roof }); return new Box3().setFromObject(car.slots.roof.g); };
