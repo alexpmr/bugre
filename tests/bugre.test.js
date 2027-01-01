@@ -338,7 +338,7 @@ test('tampa do motor: fechada fica rente, abre girando na dobradiça sem encosta
   const lid = car.slots.lid.g, ray = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(lid, true)[0]?.point.y;
   assert.equal(car.slots.engine, undefined, 'o motor só é montado ao abrir'); assert.ok(Math.abs(ray(-1.55, .3) - deckY(-1.55, .3)) < .002); assert.ok(Math.abs(ray(-1.55, .1) - deckY(-1.55, .1) - .0022) < .001, 'a faixa anda com a tampa');
   const closed = box(lid); car.opened = true; car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.setLid(1); car.updateMatrixWorld(true); const open = box(lid);
-  assert.ok(open.max.y > closed.max.y + .4 && open.max.x < -1.2); assert.ok(car.slots.engine.g.visible);
+  assert.ok(open.max.y > closed.max.y + .4); assert.ok(car.slots.engine.g.visible);
   const v = new Vector3(); let n = 0; for (const e of [{}, ...['ej22', 'ej25', 'ej20', 'ej25d'].flatMap(engine => ['sem', 'com', 'intercooler'].map(turbo => ({ engine, turbo })))]) { car.apply({ ...DEFAULTS, ...e }); car.updateMatrixWorld(true); car.slots.engine.g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x)); if (v.y > deckY(v.x, v.z) - .024 || v.x < -1.86 || v.x > -1.33 || Math.abs(v.z) > .445 || v.y < .37) n++; } }); assert.equal(n, 0, 'motor fora do cofre: ' + JSON.stringify(e)); }
   car.apply({ ...DEFAULTS, tailFit: 'embutida' }); assert.ok(car.slots.lid.g.rotation.z < -1, 'trocar outra peça não fecha a tampa'); car.setLid(0); assert.ok(Math.abs(car.slots.lid.g.rotation.z) < 1e-9); assert.ok(!car.slots.engine.g.visible);
 });
@@ -360,4 +360,15 @@ test('tampa do tanque: fechada fica rente, abre girando pela frente sem furar o 
   // Para-lamas alargados não podem abrir a junta da tampa
   car.apply({ ...c, wheel: 'gaucha', tyreF: '225', trackF: String(FIELDS.find(f => f.id === 'trackF').max), dropF: '9' }); car.shell.position.y = 0; car.shell.rotation.z = 0; car.updateMatrixWorld(true); assert.ok(car.fenders.front > .05);
   for (const x of [1, 1.2, 1.4]) { const z = .47, y = new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(car.slots.body.g, true)[0].point.y; assert.ok(Math.abs(y - deckY(x, z)) < .003, `junta em ${x}: ${y - deckY(x, z)}`); }
+});
+test('tampa do motor aberta: passa um pouco da vertical, não encosta em capota nem bicicleta, e a cordinha liga a tampa à abertura', () => {
+  const car = new Car(), v = new Vector3(), each = (g, f) => g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) f(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld)); });
+  car.apply(DEFAULTS); assert.equal(car.cord, undefined); const size = () => { car.updateMatrixWorld(true); const b = new Box3().setFromObject(car.slots.lid.g, true); return b; };
+  car.setLid(1); const b = size(); assert.ok(b.max.y > 1.45 && b.max.x > -1.25 && b.max.x < -1.05, 'inclinada para a cabine'); assert.ok(car.cord.visible);
+  const y = []; for (const k of [.3, .6, 1]) { car.setLid(k); let lo = 9, ends = 0; each(car.cord, p => { assert.ok(Number.isFinite(p.x)); lo = Math.min(lo, p.y); ends++; }); y.push(lo); } assert.ok(y[0] < y[2] - .05, 'frouxa enquanto sobe, esticada no fim');
+  car.setLid(0); assert.ok(!car.cord.visible);
+  for (const roof of ['sem', 'completa', 'traseira']) for (const rack of ['sem', 'suporte', 'bicicleta']) { car.apply({ ...DEFAULTS, roof, rack }); for (const k of [.7, 1]) {
+    car.setLid(k); car.updateMatrixWorld(true); const front = {}; each(car.slots.lid.g, p => { const i = Math.round(p.y * 50); front[i] = Math.max(front[i] ?? -9, p.x); }); let gap = 9;
+    for (const n of ['hoop', 'roof', 'rack']) each(car.slots[n].g, p => { const i = Math.round(p.y * 50); if (Math.abs(p.z) < .5 && front[i] !== undefined) gap = Math.min(gap, p.x - front[i]); }); assert.ok(gap > .01, `${roof} ${rack} ${k}: ${gap}`);
+  } }
 });
