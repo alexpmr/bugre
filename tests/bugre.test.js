@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { Box3, Raycaster, Vector3 } from 'three';
+import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, LINK_BASE, PRESETS, TURNS, fromLink, sanitize, slug, summary, toLink, wired } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
@@ -22,7 +22,7 @@ test('configuração inválida volta ao padrão', () => {
 });
 test('os pontos de partida só usam opções válidas', () => { for (const p of PRESETS) assert.deepEqual(sanitize({ ...DEFAULTS, ...p.set }), { ...DEFAULTS, ...p.set }); });
 test('a ficha marca o que mudou', () => { const s = summary({ ...DEFAULTS, wheel: 'fuchs' }); assert.match(s, /Modelo: 5 pétalas \*/); assert.equal(s.split(' *').length, 2); });
-test('cada seção aponta para uma câmera que existe', () => { for (const c of CATALOG) assert.ok(VIEWNAMES().includes(c.view), c.view); });
+test('cada seção aponta para uma câmera que existe', () => { for (const c of CATALOG) assert.ok(VIEWNAMES().includes(c.view), c.view); for (const f of FIELDS) if (f.see) assert.ok(VIEWNAMES().includes(f.see), f.see); });
 
 test('todas as opções geram geometria finita e dentro do tamanho do carro', () => {
   const car = new Car();
@@ -458,7 +458,7 @@ test('entradas de ar na tampa do motor: de série, opcionais, abertas para a fre
   car.apply({ ...DEFAULTS, scoops: 'sem' }); assert.equal(named(car.slots.lid.g, 'Ressalto da tampa').length, 0); assert.equal(sanitize({ scoops: 'xx' }).scoops, 'com');
 });
 test('motor: as opções do Subaru só valem com o Subaru, e a turbina aparece quando escolhida', () => {
-  const shown = c => FIELDS.filter(f => f.when).map(f => f.when({ ...DEFAULTS, ...c })); assert.deepEqual(shown({}), [false, false]); assert.deepEqual(shown({ engine: 'ej22' }), [true, true]);
+  const shown = c => CATALOG.find(s => s.id === 'motor').fields.filter(f => f.when).map(f => f.when({ ...DEFAULTS, ...c })); assert.deepEqual(shown({}), [false, false]); assert.deepEqual(shown({ engine: 'ej22' }), [true, true]);
   assert.ok(!summary(DEFAULTS).includes('Turbo')); assert.ok(summary({ ...DEFAULTS, engine: 'ej20', turbo: 'com' }).includes('Turbo: Turbo'));
   const car = new Car(); car.opened = true; const has = (c, m) => { car.apply({ ...DEFAULTS, ...c }); let n = 0; car.slots.engine.g.traverse(o => { if (o.material === car.M[m]) n++; }); return n; };
   assert.equal(has({ engine: 'ej22', turbo: 'sem' }, 'engIron'), 0); assert.ok(has({ engine: 'ej22', turbo: 'com' }, 'engIron') > 0); assert.equal(has({ engine: 'fusca', turbo: 'com' }, 'engIron'), 0);
@@ -507,4 +507,35 @@ test('carroceria transparente: mostra a mecânica, acompanha rebaixamento e moto
   }
   car.apply(DEFAULTS); car.setXray(0); assert.equal(wraps(), 0); assert.ok(!car.slots.chassis.g.visible && !car.slots.engine.g.visible); let extra = 0; car.traverse(o => { if (o.name === 'Profundidade') extra++; }); assert.equal(extra, 0);
   const slots = car.slots; for (const n of ['engine', 'tank']) slots[n].g.removeFromParent(); assert.deepEqual(voxels(car, tunnel(.1)), before, 'a mecânica escondida não entra no túnel de vento');
+});
+const SOUND = { deck: 'cromado', speaker: 'oval', grille: 'cromado', sub: 'com', ht: 'verde' };
+/** Pontos da peça que ficam dentro de outra: raios curtos entre vértices vizinhos que atravessam uma superfície. */
+const crossing = (part, others) => {
+  const ray = new Raycaster(), a = new Vector3(), b = new Vector3(), c = new Vector3(), hits = new Set(), zone = new Box3().setFromObject(part).expandByScalar(.002), tri = new Box3(), P = [];
+  const each = (o, f) => { if (!o.isMesh) return; const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, k = o.isInstancedMesh ? o.count : 1, m = new Matrix4(); for (let q = 0; q < k; q++) { if (o.isInstancedMesh) { o.getMatrixAt(q, m); m.premultiply(o.matrixWorld); } else m.copy(o.matrixWorld); for (let i = 0; i < n; i += 3) { [a, b, c].forEach((v, d) => v.fromBufferAttribute(p, ix ? ix.getX(i + d) : i + d).applyMatrix4(m)); f(); } } };
+  for (const g of others) g.traverse(o => { if (o.isMesh && new Box3().setFromObject(o).intersectsBox(zone)) each(o, () => { if (tri.setFromPoints([a, b, c]).intersectsBox(zone)) P.push(...a, ...b, ...c); }); }); if (!P.length) return [];
+  const near = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(P, 3)), new MeshBasicMaterial({ side: DoubleSide })), box = new Box3().setFromObject(near), d = new Vector3();
+  part.traverse(o => each(o, () => { if (!tri.setFromPoints([a, b, c]).intersectsBox(box)) return; for (const [u, v] of [[a, b], [b, c]]) { d.copy(v).sub(u); const l = d.length(); if (l < 1e-5) continue; ray.set(u, d.divideScalar(l)); ray.far = l; if (ray.intersectObject(near).length) hits.add([u.x, u.y, u.z].map(k => k.toFixed(2)).join()); } }));
+  return [...hits];
+};
+test('som e rádio: o carro abre sem nada, e cada peça cabe sem atravessar painel, volante, alavancas, pedais e bancos', () => {
+  for (const k of ['deck', 'speaker', 'sub', 'antenna', 'ht']) { assert.equal(DEFAULTS[k], 'sem'); assert.equal(LINK_BASE[k], 'sem'); }
+  const car = new Car(); car.apply(DEFAULTS); for (const k of ['audio', 'antenna', 'ht']) assert.equal(car.slots[k].g.children.length, 0);
+  for (const steering of ['esporte', 'fundo']) for (const speaker of ['cinco', 'seis', 'oval']) {
+    car.apply({ ...DEFAULTS, ...SOUND, speaker, steering, steerD: '40' }); car.updateMatrixWorld(true); const { audio, ht, dash, seats, tub } = car.slots;
+    assert.deepEqual(crossing(audio.g, [seats.g]), []); const held = []; ht.g.traverse(o => { if (o.isMesh && o.name !== 'Braço do suporte') held.push(o); }); assert.deepEqual(crossing(dash.g, held), []); for (const o of held) assert.deepEqual(crossing(o, [dash.g]), []);
+    const g = audio.g.children.filter(o => o.name === 'Alto-falante'); assert.equal(g.length, 2); for (const s of g) { assert.deepEqual(crossing(s, [dash.g]), []); assert.deepEqual(crossing(dash.g, [s]), []); }
+    const deck = audio.g.children.find(o => o.name === 'Toca-fitas'), b = new Box3().setFromObject(deck); for (const o of dash.g.children) { if (o.material === car.M.trim || o.material === car.M.under) continue; assert.deepEqual(crossing(o, [deck]), []); }
+    assert.ok(b.max.y < .705 - .17 && Math.abs((b.min.z + b.max.z) / 2 + .095) < .01, 'embaixo dos três relógios'); assert.ok(b.min.x > .20, 'longe da alavanca de câmbio');
+    const box = new Box3().setFromObject(audio.g), cabin = new Box3().setFromObject(tub.g); assert.ok(box.max.z < cabin.max.z && box.min.z > cabin.min.z);
+  }
+});
+test('o visor do toca-fitas e o do rádio acendem com a luz dos instrumentos', () => { const car = new Car(); car.setLights({ painel: true }); for (const k of ['deck', 'ht']) assert.ok(car.M.screens[k].emissiveIntensity > .5); car.setLights({}); for (const k of ['deck', 'ht']) assert.equal(car.M.screens[k].emissiveIntensity, 0); });
+test('antena: dos dois lados, apoiada na chapa, sem encostar em capota, para-brisa, espelhos, bagageiro nem tampas abertas', () => {
+  const car = new Car(), ray = new Raycaster();
+  for (const antenna of ['telescopica', 'chicote', 'curta']) for (const antSide of ['dir', 'esq']) for (const o of [{}, { roof: 'completa' }, { roof: 'fechada' }, { roof: 'traseira' }, { rack: 'bicicleta' }, { mirror: 'redondo', aux: 'santo' }, { tyreF: '225', tyreR: '225', pokeF: '0', trackF: '40', trackR: '40' }]) {
+    if (car.slots.lid) { car.setLid(0); car.setLid(0, 'bonnet'); } car.apply({ ...DEFAULTS, antenna, antSide, ...o }); car.updateMatrixWorld(true); const a = car.slots.antenna.g, [it] = a.children, where = `${antenna} ${antSide} ${JSON.stringify(o)}`; assert.equal(Math.sign(it.position.z), antSide === 'dir' ? 1 : -1);
+    const p = it.getWorldPosition(new Vector3()); ray.set(new Vector3(p.x, p.y + .3, p.z), new Vector3(0, -1, 0)); ray.far = 9; const h = ray.intersectObject(car.slots.body.g, true)[0]; assert.ok(Math.abs(h.point.y - p.y) < .004, `${where}: ${h.point.y - p.y}`);
+    const near = ['roof', 'windshield', 'mirrors', 'rack', 'hoop', 'extras', 'lid', 'bonnet'].map(k => car.slots[k].g); for (const k of [0, .5, 1]) { car.setLid(k); car.setLid(k, 'bonnet'); car.updateMatrixWorld(true); assert.deepEqual(crossing(a, near), [], `${where} ${k}`); }
+  }
 });
