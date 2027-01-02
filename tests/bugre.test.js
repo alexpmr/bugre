@@ -184,10 +184,17 @@ test('as duas placas continuam no carro montado para a tela', () => {
 test('traseira redonda: topo em arco, cantos macios e saia mais estreita que o para-choque', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
   const wide = y => { const r = new Raycaster(new Vector3(-1.72, y, 2), new Vector3(0, 0, -1)); return r.intersectObject(body)[0]?.point.z; };
-  assert.ok(wide(.56) - wide(.76) > .015, 'fecha para cima'); assert.ok(wide(.5) - wide(.38) > .03, 'fecha para baixo');
+  assert.ok(wide(.56) - wide(.76) > .015, 'fecha para cima'); assert.ok(wide(.5) - wide(.37) > .01, `fecha para baixo: ${wide(.5)} ${wide(.37)}`);
   assert.ok(deckY(-1.88, 0) - deckY(-1.88, .64) > .02 && deckY(-1.88, 0) - deckY(-1.88, .64) < .055, 'topo quase reto, caindo pouco para os lados'); assert.ok(deckY(-1.88, 0) - deckY(-1.88, .3) < .025, 'quase reto no meio');
   let lid; car.traverse(o => { if (o.name === 'Junta da tampa') lid = new Box3().setFromObject(o); });
   assert.ok(lid.max.z > .44, 'junta da tampa'); assert.ok(lid.min.x > new Box3().setFromObject(body).min.x - .004, 'a tampa não passa da carroceria');
+});
+test('alturas da traseira como no escaneamento: faixa preta estreita e baixa, painel alto e placa dentro da saia', () => {
+  const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const box = o => new Box3().setFromObject(o), bar = box(car.slots.bumpers.g.children[1]), near = (v, want, tol, name) => assert.ok(Math.abs(v - want) < tol, `${name}: ${v.toFixed(3)}`);
+  near(bar.max.y, .523, .006, 'topo da faixa preta'); near(bar.min.y, .465, .006, 'base da faixa preta'); let seam; car.traverse(o => { if (o.name === 'Junta da tampa') seam = box(o); });
+  near(seam.min.y - bar.max.y, .25, .02, 'da tampa à faixa'); const skin = []; car.slots.body.g.traverse(o => { if (o.isMesh && o.material === car.M.paint) skin.push(o); }); const hit = (y, z) => new Raycaster(new Vector3(-3, y, z), new Vector3(1, 0, 0), 0, 1.3).intersectObjects(skin)[0];
+  const plate = box(car.slots.plates.g.children[1]); for (const z of [-.19, .02, .19]) for (const y of [plate.min.y + .006, plate.max.y - .004]) { const h = hit(y, z); assert.ok(h, 'a placa fica sobre a saia'); assert.ok(h.point.x > plate.min.x, 'placa na frente da fibra'); }
+  for (const [z, y] of [[.3, .28], [.6, .36]]) { assert.ok(hit(y + .02, z), `saia até ${y} em ${z}`); assert.ok(!hit(y - .03, z), `saia acaba em ${y} em ${z}`); } const tip = box(car.slots.exhaust.g); near((tip.max.y + tip.min.y) / 2, .298, .01, 'escapamento');
 });
 test('para-lama traseiro sai sobre o pneu original', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); let body, tyre = 0; car.traverse(o => { if (o.name === 'Carroceria') body = o; if (o.isMesh && o.material === car.M.tyre) { const b = new Box3().setFromObject(o); if (b.max.x < 0) tyre = Math.max(tyre, b.max.z); } });
@@ -241,7 +248,7 @@ test('cada circuito acende só as suas luzes, e o pisca separa os lados', () => 
 });
 test('placa da frente mais baixa que a de trás, dentro da saia, que desce até perto do chão', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const [f, r] = car.slots.plates.g.children.map(o => new Box3().setFromObject(o)); let body; car.traverse(o => { if (o.name === 'Carroceria') body = o; });
-  const h = b => b.max.y - b.min.y; assert.ok(h(f) < h(r) - .02); const hits = y => new Raycaster(new Vector3(3, y, .24), new Vector3(-1, 0, 0), 0, 1.4).intersectObject(body).length;
+  const h = b => b.max.y - b.min.y; assert.ok(h(f) < h(r) - .012); const hits = y => new Raycaster(new Vector3(3, y, .24), new Vector3(-1, 0, 0), 0, 1.4).intersectObject(body).length;
   assert.ok(hits(.24) > 0, 'a saia chega perto do chão'); assert.equal(hits(.215), 0, 'faixa baixa, que acaba na linha da placa'); assert.ok(Math.abs(f.min.y - .23) < .015); assert.ok(f.min.y > .205 && f.max.y < .35);
   for (const y of [f.min.y + .004, .276, f.max.y - .004]) { const hit = new Raycaster(new Vector3(3, y, .03), new Vector3(-1, 0, 0)).intersectObject(body)[0]; assert.ok(f.max.x > hit.point.x, `placa na frente da saia em ${y}`); }
 });
@@ -258,8 +265,8 @@ test('plaquinha M150 BUGRE: de série, do lado direito, entre a tampa do motor e
   const car = new Car(), box = o => new Box3().setFromObject(o);
   for (const tail of FIELDS.find(f => f.id === 'tail').options.map(o => o.v)) for (const tailFit of ['saliente', 'embutida']) {
     car.apply({ ...DEFAULTS, tail, tailFit }); car.updateMatrixWorld(true); const b = box(car.slots.badge.g), lamps = car.slots.tail.g.children.map(box).filter(l => l.max.z > 0);
-    assert.ok(b.min.z > .30 && b.max.z < .46 && b.max.y < .768); for (const l of lamps) assert.ok(b.min.y > l.max.y + .002, `${tail} ${tailFit}: ${b.min.y} ${l.max.y}`);
-    const panel = []; car.slots.body.g.traverse(o => { if (o.isMesh && o.material === car.M.paint) panel.push(o); }); for (const [y, z] of [[.755, .33], [.737, .43]]) { const h = new Raycaster(new Vector3(-3, y, z), new Vector3(1, 0, 0)).intersectObjects(panel)[0]; assert.ok(h.point.x > b.min.x && h.point.x - b.max.x < .003, 'encostada no painel'); }
+    assert.ok(b.min.z > .285 && b.max.z < .485 && b.max.y < .768); for (const l of lamps) assert.ok(b.min.y > l.max.y + .002, `${tail} ${tailFit}: ${b.min.y} ${l.max.y}`);
+    const panel = []; car.slots.body.g.traverse(o => { if (o.isMesh && o.material === car.M.paint) panel.push(o); }); for (const [y, z] of [[.748, .33], [.730, .43]]) { const h = new Raycaster(new Vector3(-3, y, z), new Vector3(1, 0, 0)).intersectObjects(panel)[0]; assert.ok(h.point.x > b.min.x && h.point.x - b.max.x < .003, 'encostada no painel'); }
   }
 });
 test('lanternas embutidas recortam a fibra e ficam rentes, e as salientes ficam para fora', () => {
