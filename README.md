@@ -36,7 +36,7 @@ O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aume
 | `js/flow.js` | cálculo aproximado do ar em volta do carro, em segundo plano |
 | `js/app.js` | interface |
 
-O botão "Salvar por link" guarda o carro inteiro no próprio endereço (`toLink` e `fromLink`, em `js/catalog.js`), sem cadastro. O link curto (`pt2vhf.com/bugre/nome`) é um redirecionamento para esse endereço: `projeto.php` guarda cada nome em um arquivo fora da pasta pública e nunca sobrescreve um nome usado. `LINK_BASE` é congelada: links antigos dependem dela. Em um carro aberto por link, "Voltar ao original" volta ao carro do link.
+O botão "Criar link" guarda o carro inteiro no próprio endereço (`toLink` e `fromLink`, em `js/catalog.js`), sem cadastro. O link curto (`pt2vhf.com/bugre/nome`) é um redirecionamento para esse endereço: `projeto.php` guarda cada nome em um arquivo fora da pasta pública e nunca sobrescreve um nome usado. `LINK_BASE` é congelada: links antigos dependem dela. Em um carro aberto por link, "Voltar ao original" volta ao carro do link.
 
 Para criar uma opção, acrescente uma linha em `js/catalog.js`, outra em `LINK_BASE` com o valor que deixa o carro como era antes e, se for uma peça nova, a geometria em `js/car/parts.js`.
 
