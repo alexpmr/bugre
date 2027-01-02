@@ -36,6 +36,8 @@ O site fica na pasta `bugre/` do repositório PT2VHF-Site. Antes de copiar, aume
 | `js/flow.js` | cálculo aproximado do ar em volta do carro, em segundo plano |
 | `js/app.js` | interface |
 
-Para criar uma opção, acrescente uma linha em `js/catalog.js` e, se for uma peça nova, a geometria em `js/car/parts.js`.
+O botão "Salvar por link" guarda o carro inteiro no próprio endereço (`toLink` e `fromLink`, em `js/catalog.js`), sem servidor nem cadastro. `LINK_BASE` é congelada: links antigos dependem dela.
+
+Para criar uma opção, acrescente uma linha em `js/catalog.js`, outra em `LINK_BASE` com o valor que deixa o carro como era antes e, se for uma peça nova, a geometria em `js/car/parts.js`.
 
 As fotos originais e a placa verdadeira não estão neste repositório, que é público.

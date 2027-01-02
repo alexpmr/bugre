@@ -2,7 +2,7 @@ import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Box3, Raycaster, Vector3 } from 'three';
-import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, PRESETS, sanitize, summary, wired } from '../js/catalog.js';
+import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, LINK_BASE, PRESETS, TURNS, fromLink, sanitize, summary, toLink, wired } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
 import { ARCH, HEAD, NOSE, WHEEL, contour, deckY } from '../js/car/body.js';
@@ -382,6 +382,25 @@ test('tampa do motor: fechada fica rente, abre girando na dobradiça sem encosta
   assert.ok(open.max.y > closed.max.y + .4); assert.ok(car.slots.engine.g.visible);
   const v = new Vector3(); let n = 0; for (const e of [{}, ...['ej22', 'ej25', 'ej20', 'ej25d'].flatMap(engine => ['sem', 'com', 'intercooler'].map(turbo => ({ engine, turbo })))]) { car.apply({ ...DEFAULTS, ...e }); car.updateMatrixWorld(true); car.slots.engine.g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x)); if (v.y > deckY(v.x, v.z) - .024 || v.x < -1.86 || v.x > -1.33 || Math.abs(v.z) > .445 || v.y < .37) n++; } }); assert.equal(n, 0, 'motor fora do cofre: ' + JSON.stringify(e)); }
   car.apply({ ...DEFAULTS, tailFit: 'embutida' }); assert.ok(car.slots.lid.g.rotation.z < -1, 'trocar outra peça não fecha a tampa'); car.setLid(0); assert.ok(Math.abs(car.slots.lid.g.rotation.z) < 1e-9); assert.ok(!car.slots.engine.g.visible);
+});
+test('link do projeto: guarda todas as escolhas, as luzes e o que está aberto, e volta igual', () => {
+  for (const p of PRESETS) { const c = sanitize({ ...DEFAULTS, ...p.set, plate: 'MEU 150' }); assert.deepEqual(fromLink(toLink(c)).config, c, p.name); }
+  for (const f of FIELDS) for (const v of f.type === 'range' ? [f.min, f.max] : f.type === 'text' ? ['', 'A B 1'] : f.type === 'color' ? [...f.options.map(o => o.v), '#AB12ef'] : f.options.map(o => o.v)) { const c = sanitize({ ...DEFAULTS, [f.id]: String(v) }), back = fromLink(toLink(c)).config; assert.equal(back[f.id].toLowerCase(), c[f.id].toLowerCase(), `${f.id} ${v}`); assert.deepEqual({ ...back, [f.id]: 0 }, { ...c, [f.id]: 0 }); }
+  const power = { noite: true, farol: true, pisca: 'alerta' }, open = ['lid', 'bare'], r = fromLink(toLink(DEFAULTS, { power, open })); assert.deepEqual(r.power, power); assert.deepEqual(r.open, open);
+  const far = sanitize(Object.fromEntries(FIELDS.map(f => [f.id, f.type === 'range' ? String(f.min || f.max) : f.type === 'text' ? 'ABC1D23' : f.options.at(-1).v]))); assert.ok(toLink(far, { power, open }).length < 1100, 'cabe em qualquer conversa');
+});
+test('link do projeto: endereços sem projeto ou adulterados não quebram nada', () => {
+  for (const h of ['', '#', undefined, '#painel', '#v=2&paint=b3202a']) assert.equal(fromLink(h), null); const r = fromLink('#v=1&paint=<script>&wheel=nada&dropF=1e9&plate=%3Cb%3E&luz=x.farol&aberto=y&__proto__=1');
+  assert.deepEqual(r.power, { farol: true }); assert.deepEqual(r.open, []); assert.equal(r.config.paint, LINK_BASE.paint); assert.equal(r.config.wheel, LINK_BASE.wheel); assert.equal(r.config.plate, 'B'); assert.deepEqual(r.config, sanitize(r.config));
+});
+test('links antigos abrem o mesmo carro: toda opção tem base congelada, e estes endereços não podem mudar de sentido', () => {
+  for (const f of FIELDS) { assert.ok(f.id in LINK_BASE, `falta ${f.id} em LINK_BASE`); assert.equal(sanitize({ [f.id]: LINK_BASE[f.id] })[f.id], LINK_BASE[f.id], `a base de ${f.id} saiu do catálogo`); }
+  // Tudo que dava para escolher na versão 35 continua valendo; opções novas não precisam entrar neste arquivo
+  for (const [id, list] of Object.entries(JSON.parse(readFileSync(new URL('./link-v1.json', import.meta.url))))) { const f = FIELDS.find(f => f.id === id); assert.ok(f, `a opção ${id} sumiu do catálogo`); if (f.type === 'range') assert.ok(f.min <= list[0] && f.max >= list[1] && list[2] % f.step === 0, id); else for (const v of list) assert.equal(sanitize({ [id]: v })[id], v, `${id}: ${v} sumiu`); }
+  assert.ok(Object.isFrozen(LINK_BASE)); const c = fromLink('#v=1').config; // versão 35, a primeira com links
+  for (const [k, v] of Object.entries({ paint: '#f1f3f2', wheel: 'original', head: 'led', tail: 'kombi', fog: 'com', scoops: 'com', seatKind: 'concha', seatIn: 'igual', roof: 'sem', floor: 'estudio', plate: 'BUGRE', dropF: '0', steerD: '36' })) assert.equal(c[k], v, k);
+  const old = fromLink('#v=1&paint=f2b705&stripe=dupla&stripeColor=17191b&wheel=fuchs&tyreR=225&dropF=3&dropR=3&head=amarelo&tail=classica&panel=6d3d20&dial=creme&steering=madeira&seat=8a5a34&mirror=redondo&plate=ANOS_70&luz=noite.farol.esq&aberto=lid');
+  assert.deepEqual(old.config, { ...LINK_BASE, paint: '#f2b705', stripe: 'dupla', stripeColor: '#17191b', wheel: 'fuchs', tyreR: '225', dropF: '3', dropR: '3', head: 'amarelo', tail: 'classica', panel: '#6d3d20', dial: 'creme', steering: 'madeira', seat: '#8a5a34', mirror: 'redondo', plate: 'ANOS 70' }); assert.deepEqual(old.power, { noite: true, farol: true, pisca: 'esq' }); assert.deepEqual(old.open, ['lid']);
 });
 test('entradas de ar na tampa do motor: de série, opcionais, abertas para a frente, atrás das dobradiças, e andam com a tampa', () => {
   const car = new Car(), box = o => new Box3().setFromObject(o), named = (g, n) => { const l = []; g.traverse(o => { if (o.name === n) l.push(o); }); return l; }; car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.updateMatrixWorld(true);
