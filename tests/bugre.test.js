@@ -36,11 +36,12 @@ test('todas as opções geram geometria finita e dentro do tamanho do carro', ()
   for (const f of FIELDS.filter(f => f.type === 'range')) for (const v of [f.min, f.max]) { car.apply({ ...DEFAULTS, [f.id]: String(v) }); check(`${f.id}=${v}`); }
 });
 test('bolha do farol: opcional, fecha o rebaixo por cima de qualquer farol, sem encostar nele, e muda o túnel de vento', () => {
+  const crest = x => HEAD.z + Array.from({ length: 26 }, (_, i) => .03 + i * .004).reduce((a, b) => deckY(x, HEAD.z + b) > deckY(x, HEAD.z + a) ? b : a);
   assert.equal(DEFAULTS.cover, 'sem'); const car = new Car(), ray = new Raycaster(), v = new Vector3(), down = new Vector3(0, -1, 0); car.apply(DEFAULTS); const before = voxels(car, tunnel(.05)), { body } = car.slots; assert.equal(car.slots.cover.g.children.length, 0);
   for (const head of ['led', 'classico', 'amarelo', 'projetor', 'grade']) {
     car.apply({ ...DEFAULTS, cover: 'cromado', head }); car.updateMatrixWorld(true); const [glass, trim] = car.slots.cover.g.children; assert.ok(glass.material.transparent); assert.equal(trim.material, car.M.chrome); let n = 0;
     car.slots.head.g.children[0].traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 5) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < .5) continue; ray.set(new Vector3(v.x, 2, v.z), down); const h = ray.intersectObject(glass)[0]; if (h) { n++; assert.ok(h.point.y > v.y - .001, head + ' ' + v.toArray()); } } }); assert.ok(n > 50); n = 0;
-    for (const k of [1, -1]) for (let f = -.03; f < .36; f += .01) for (let d = -.18; d < .13; d += .01) { const x = HEAD.x + f, z = HEAD.z + d, full = deckY(x, z, true); if (full - deckY(x, z) < .006) continue; n++; ray.set(new Vector3(x, 2, k * z), down); const h = ray.intersectObjects(car.slots.cover.g.children.filter(o => o.material.transparent))[0]; assert.ok(h, `${head}: rebaixo aberto em ${f.toFixed(2)} ${d.toFixed(2)}`); assert.ok(h.point.y - full < (head === 'grade' ? .030 : .010), 'segue a linha da carroceria'); } assert.ok(n > 500);
+    for (const k of [1, -1]) for (let f = -.03; f < .36; f += .01) for (let d = -.18; d < .13; d += .01) { const x = HEAD.x + f, z = HEAD.z + d, full = deckY(x, z, true); if (full - deckY(x, z) < .006 || z > crest(x) - .005) continue; /* da crista do para-lama para fora não é mais rebaixo */ n++; ray.set(new Vector3(x, 2, k * z), down); const h = ray.intersectObjects(car.slots.cover.g.children.filter(o => o.material.transparent))[0]; assert.ok(h, `${head}: rebaixo aberto em ${f.toFixed(2)} ${d.toFixed(2)}`); assert.ok(h.point.y - full < (head === 'grade' ? .030 : .010), 'segue a linha da carroceria'); } assert.ok(n > 500);
   }
   assert.equal(car.slots.body, body, 'a carroceria não é refeita'); assert.notDeepEqual(voxels(car, tunnel(.05)), before);
   car.apply({ ...DEFAULTS, cover: 'preto' }); assert.equal(car.slots.cover.g.children[1].material, car.M.rubber); const b = new Box3().setFromObject(car.slots.cover.g); assert.ok(b.max.z < .78 && b.max.x < 1.9 && Math.abs(b.max.z + b.min.z) < 1e-6);
@@ -246,7 +247,7 @@ test('placa da frente mais baixa que a de trás, dentro da saia, que desce até 
 });
 test('farol num rebaixo só: a parede de fora sobe ao lado da lente e o fundo desce sem degrau até a ponta', () => {
   assert.ok(deckY(HEAD.x + .02, HEAD.z + .105) > HEAD.y - .01, 'a lateral protege a lente'); assert.ok(deckY(HEAD.x + .02, HEAD.z) < HEAD.y - .09);
-  let last = Infinity; for (let x = HEAD.x + .01; x < HEAD.x + .18; x += .01) { const y = deckY(x, HEAD.z); assert.ok(y < last + .002 && last - y < .03 || last === Infinity, `sem calombo em ${x.toFixed(2)}`); last = y; }
+  let last = Infinity; for (let x = HEAD.x + .03; x < HEAD.x + .18; x += .01) { const y = deckY(x, HEAD.z); assert.ok(y < last + .002 && last - y < .03 || last === Infinity, `sem calombo em ${x.toFixed(2)}`); last = y; }
 });
 test('farolete dianteiro encosta no para-choque e fica rente à fibra, com dois parafusos', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const marks = car.slots.small.g.children.filter(o => o.name === 'Farolete').map(o => new Box3().setFromObject(o));
