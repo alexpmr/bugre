@@ -375,13 +375,25 @@ test('limite do pneu para fora: a chapa cobre só o que passa dele, e o arco sob
   }
 });
 test('tampa do motor: fechada fica rente, abre girando na dobradiça sem encostar no santantônio, e o motor cabe embaixo dela', () => {
-  const car = new Car({ joined: true }), box = o => new Box3().setFromObject(o); car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.updateMatrixWorld(true);
+  const car = new Car({ joined: true }), box = o => new Box3().setFromObject(o); car.apply({ ...DEFAULTS, scoops: 'sem', stripe: 'dupla' }); car.updateMatrixWorld(true);
   const lid = car.slots.lid.g, ray = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(lid, true)[0]?.point.y;
   assert.equal(car.slots.engine, undefined, 'o motor só é montado ao abrir'); assert.ok(Math.abs(ray(-1.55, .3) - deckY(-1.55, .3)) < .002); assert.ok(Math.abs(ray(-1.55, .1) - deckY(-1.55, .1) - .0022) < .001, 'a faixa anda com a tampa');
   const closed = box(lid); car.opened = true; car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.setLid(1); car.updateMatrixWorld(true); const open = box(lid);
   assert.ok(open.max.y > closed.max.y + .4); assert.ok(car.slots.engine.g.visible);
   const v = new Vector3(); let n = 0; for (const e of [{}, ...['ej22', 'ej25', 'ej20', 'ej25d'].flatMap(engine => ['sem', 'com', 'intercooler'].map(turbo => ({ engine, turbo })))]) { car.apply({ ...DEFAULTS, ...e }); car.updateMatrixWorld(true); car.slots.engine.g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x)); if (v.y > deckY(v.x, v.z) - .024 || v.x < -1.86 || v.x > -1.33 || Math.abs(v.z) > .445 || v.y < .37) n++; } }); assert.equal(n, 0, 'motor fora do cofre: ' + JSON.stringify(e)); }
   car.apply({ ...DEFAULTS, tailFit: 'embutida' }); assert.ok(car.slots.lid.g.rotation.z < -1, 'trocar outra peça não fecha a tampa'); car.setLid(0); assert.ok(Math.abs(car.slots.lid.g.rotation.z) < 1e-9); assert.ok(!car.slots.engine.g.visible);
+});
+test('entradas de ar na tampa do motor: de série, opcionais, abertas para a frente, atrás das dobradiças, e andam com a tampa', () => {
+  const car = new Car(), box = o => new Box3().setFromObject(o), named = (g, n) => { const l = []; g.traverse(o => { if (o.name === n) l.push(o); }); return l; }; car.apply({ ...DEFAULTS, stripe: 'dupla' }); car.updateMatrixWorld(true);
+  const lid = car.slots.lid.g, [hump] = named(lid, 'Ressalto da tampa'), mouths = named(lid, 'Entrada de ar').map(box), hinges = named(lid, 'Dobradiça da tampa').map(box); assert.equal(DEFAULTS.scoops, 'com'); assert.equal(mouths.length, 2);
+  for (const h of hinges) assert.ok(h.min.x > box(hump).max.x, 'o ressalto começa atrás da dobradiça'); assert.ok(hump.geometry.attributes.normal.array.every(Number.isFinite));
+  const front = (z, h) => { const x = -1.36, y = deckY(x, z) + h; return new Raycaster(new Vector3(-1.2, y, z), new Vector3(-1, 0, 0), 0, .4).intersectObject(lid, true)[0]; };
+  for (const s of [1, -1]) { const h = front(s * .28, .0178); assert.ok(h.object.material === car.M.under || h.object.material === car.M.black, 'boca aberta para a frente'); assert.equal(front(s * .08, .0178).object.material, car.M.paint, 'fibra entre as bocas'); }
+  const top = (x, z) => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(lid, true)[0].point.y - deckY(x, z);
+  assert.ok(top(-1.38, .28) > .030 && top(-1.38, .28) < .040); let last = 1; for (let x = -1.38; x > -1.78; x -= .02) { const h = top(x, .28); assert.ok(h < last + .0005, 'desce para trás sem calombo'); last = h; } assert.ok(last < .001); for (const x of [-1.40, -1.5, -1.6]) assert.ok(Math.abs(top(x, .1) - top(x, .02) - .0022) < .0012, 'a faixa acompanha o ressalto');
+  const shut = box(hump); car.setLid(1); car.updateMatrixWorld(true); const open = box(hump), hoop = []; assert.ok(open.max.y > shut.max.y + .2, 'sobe com a tampa'); car.slots.hoop.g.traverse(o => { if (o.isMesh) hoop.push(o); }); const p = hump.geometry.attributes.position, v = new Vector3();
+  for (let i = 0; i < p.count; i += 7) { v.fromBufferAttribute(p, i).applyMatrix4(hump.matrixWorld); const hit = new Raycaster(new Vector3(v.x - 1, v.y, v.z), new Vector3(1, 0, 0), 0, 1).intersectObjects(hoop)[0]; assert.ok(!hit, 'aberta, não encosta no santantônio'); }
+  car.apply({ ...DEFAULTS, scoops: 'sem' }); assert.equal(named(car.slots.lid.g, 'Ressalto da tampa').length, 0); assert.equal(sanitize({ scoops: 'xx' }).scoops, 'com');
 });
 test('motor: as opções do Subaru só valem com o Subaru, e a turbina aparece quando escolhida', () => {
   const shown = c => FIELDS.filter(f => f.when).map(f => f.when({ ...DEFAULTS, ...c })); assert.deepEqual(shown({}), [false, false]); assert.deepEqual(shown({ engine: 'ej22' }), [true, true]);
