@@ -444,13 +444,20 @@ test('tampa do motor aberta: passa um pouco da vertical, não encosta em capota 
     for (const n of ['hoop', 'roof', 'rack']) each(car.slots[n].g, p => { const i = Math.round(p.y * 50); if (Math.abs(p.z) < .5 && front[i] !== undefined) gap = Math.min(gap, p.x - front[i]); }); assert.ok(gap > .01, `${roof} ${rack} ${k}: ${gap}`);
   } }
 });
+test('suspensão Mekatron: molas nas quatro rodas, que encurtam com o rebaixamento, e a original continua disponível', () => {
+  const car = new Car(), springs = o => { car.apply({ ...DEFAULTS, ...o }); car.updateMatrixWorld(true); const l = []; car.slots.axles.g.traverse(m => { if (m.name === 'Mola Mekatron') l.push({ n: m.userData.length, x: new Box3().setFromObject(m).getCenter(new Vector3()) }); }); return l; };
+  car.strip(DEFAULTS); const a = springs({}); assert.equal(a.length, 4); for (const x of [1, -1]) for (const z of [1, -1]) assert.equal(a.filter(s => s.x.x * x > 0 && s.x.z * z > 0).length, 1);
+  const low = springs({ dropF: '9' }); low.forEach((s, i) => s.x.x > 0 ? assert.ok(a[i].n - s.n > .05 && s.n > .15, `${a[i].n} ${s.n}`) : assert.ok(Math.abs(a[i].n - s.n) < .03)); springs({ dropF: '9', dropR: '9' }).forEach(s => assert.ok(s.n > .12, String(s.n)));
+  const key = car.slots.chassis.key; assert.equal(springs({ susp: 'original', dropF: '9', dropR: '9' }).length, 0); assert.notEqual(car.slots.chassis.key, key); assert.equal(DEFAULTS.susp, 'mekatron');
+  assert.equal(fromLink('#v=1&paint=f2b705').config.susp, 'original', 'link antigo não muda de suspensão'); assert.equal(fromLink(toLink(DEFAULTS, {})).config.susp, 'mekatron');
+});
 test('carroceria transparente: mostra a mecânica, acompanha rebaixamento e motor e volta ao normal sem sobras', () => {
   const car = new Car(), v = new Vector3(), wraps = () => { let n = 0; car.traverse(o => { if (o.material?.transparent && !Object.values(car.M).includes(o.material)) n++; }); return n; };
   car.apply(DEFAULTS); const before = voxels(car, tunnel(.1)); assert.equal(car.slots.chassis, undefined, 'só monta quando pedem');
   car.strip(DEFAULTS); car.setXray(1); assert.ok(car.slots.chassis.g.visible && car.slots.axles.g.visible && car.slots.engine.g.visible && car.slots.tank.g.visible); assert.ok(wraps() > 20);
   for (const n of ['body', 'windshield', 'mirrors', 'bumpers', 'hoop', 'tub', 'lid', 'bonnet']) car.slots[n].g.traverse(o => { if (o.isMesh && o.name !== 'Profundidade') assert.ok(o.material.transparent, n + ' também é carroceria'); });
   const solid = []; car.slots.dash.g.traverse(o => { if (o.isMesh && !o.material.transparent && o.name !== 'Profundidade') solid.push(o.material); }); assert.ok(!solid.includes(car.M.trim) && !solid.includes(car.M.panel) && solid.includes(car.M.grip), 'do painel sobram volante, relógios e alavancas');
-  for (const c of [{}, { dropF: '8', dropR: '8', engine: 'ej25d', turbo: 'com' }, { dropF: '8', trackF: '40', trackR: '40' }]) {
+  for (const c of [{}, { susp: 'original' }, { susp: 'original', dropF: '9', dropR: '9' }, { dropF: '9', dropR: '0', trackF: '-30', trackR: '-30' }, { dropF: '8', dropR: '8', engine: 'ej25d', turbo: 'com' }, { dropF: '8', trackF: '40', trackR: '40' }]) {
     const cfg = { ...DEFAULTS, ...c }, plain = new Car(); car.apply(cfg); plain.apply(cfg); assert.deepEqual(car.fenders, plain.fenders, 'o ajuste do para-lama não muda'); car.updateMatrixWorld(true);
     for (const n of ['chassis', 'axles']) { let low = 9; car.slots[n].g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); assert.ok(Number.isFinite(v.x + v.y + v.z)); low = Math.min(low, v.y); assert.ok(v.x > -2.0 && v.x < 2.0 && Math.abs(v.z) < .80, `${n} ${v.toArray()}`); } }); assert.ok(low > .03, `${n} acima do chão: ${low}`); }
     assert.ok(wraps() > 20, 'continua transparente depois de mudar uma peça');
