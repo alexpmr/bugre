@@ -5,7 +5,7 @@ import { Box3, Raycaster, Vector3 } from 'three';
 import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, LINK_BASE, PRESETS, TURNS, fromLink, sanitize, slug, summary, toLink, wired } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
-import { ARCH, HEAD, NOSE, WHEEL, contour, deckY } from '../js/car/body.js';
+import { bubble, ARCH, HEAD, NOSE, WHEEL, contour, deckY } from '../js/car/body.js';
 import { steeringWheel, tyreSize } from '../js/car/parts.js';
 import { FLOOR_SIZE } from '../js/car/textures.js';
 import { solve } from '../js/flow.js';
@@ -303,11 +303,19 @@ test('quina de cima da traseira é abaulada: o topo cai em curva até a lateral,
 test('topo da traseira desce em linha reta do santantônio até a ponta', () => {
   for (const z of [0, .4]) { const fall = (a, b) => (deckY(a, z) - deckY(b, z)) / (a - b); assert.ok(Math.abs(fall(-1.25, -1.9) - .09) < .025, `inclinação ${fall(-1.25, -1.9)}`); assert.ok(Math.abs(fall(-1.3, -1.6) - fall(-1.6, -1.9)) < .04, 'sem quebra no meio'); }
 });
-test('rebaixo do farol é uma gota com chapa dos dois lados, sem invadir a quina', () => {
-  for (const x of [1.66, 1.72, 1.78]) {
-    const row = Array.from({ length: 80 }, (_, i) => deckY(x, .36 + i * .004)), low = row.indexOf(Math.min(...row.slice(20, 75))), z = .36 + low * .004;
-    assert.ok(z > .5 && z < .62, `fundo em z ${z} no x ${x}`); const rim = Math.max(...row.slice(low).filter((_, i) => .36 + (low + i) * .004 < contour(.5, 0, o => o.x > 1.105, .012)[0].reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a).z - .004)); assert.ok(rim - row[low] > .025, `sem parede de fora em ${x}: ${rim - row[low]}`);
-  }
+test('rebaixo do farol é um oval: redondo visto de frente, comprido visto de cima, com ponta redonda e chapa em toda a volta', () => {
+  const deep = (f, d) => deckY(HEAD.x + f, HEAD.z + d, true) - deckY(HEAD.x + f, HEAD.z + d), span = f => { const l = []; for (let d = -.2; d < .2; d += .002) if (deep(f, d) > .008) l.push(d); return l.length ? [l[0], l.at(-1)] : null; };
+  const side = span(.05), near = span(.16), tip = span(.25); assert.ok(side[1] - side[0] > .215 && side[1] - side[0] < .26, `largura ao lado da lente ${side}`); assert.ok(near[1] - near[0] > .19, `segue largo ${near}`); assert.ok(tip && tip[1] - tip[0] > .07 && tip[1] - tip[0] < near[1] - near[0], `ponta redonda ${tip}`); assert.equal(span(.33), null, 'acaba antes do para-choque');
+  for (const f of [.05, .1, .16]) { const [a, b] = span(f); assert.ok(Math.abs(a + b) < .03, `centrado na lente em ${f}: ${a} ${b}`); }
+});
+test('bolha do farol: contorno oval e regular, igual dos dois lados, sem reentrância, apoiado na chapa', () => {
+  const N = 96, { rim, foot } = bubble(N), turn = rim.map((p, i) => { const q = rim[(i + 1) % N], r = rim[(i + 2) % N]; return (q[0] - p[0]) * (r[2] - q[2]) - (q[2] - p[2]) * (r[0] - q[0]); });
+  assert.ok(turn.every(t => t > -1e-6) || turn.every(t => t < 1e-6), 'sempre curva para o mesmo lado'); const len = k => Math.max(...rim.map(p => p[k])) - Math.min(...rim.map(p => p[k])); assert.ok(len(2) > .24 && len(2) < .28, `largura ${len(2)}`); assert.ok(len(0) > .33 && len(0) < .40, `comprimento ${len(0)}`);
+  rim.forEach(([x, y, z], i) => { const gap = y - deckY(x, z); assert.ok(gap > 0 && gap < .024, `borda ${i} a ${gap} da chapa`); assert.ok(foot[i][1] < deckY(foot[i][0], foot[i][2]), 'a base entra na chapa'); });
+});
+test('protuberância do farol nasce no para-brisa, cresce sem vale até o aro e é mais alta sobre a lente', () => {
+  const rise = x => deckY(x, .56, true) - deckY(x, .36, true); let last = -1; for (let x = .9; x <= 1.5; x += .05) { assert.ok(rise(x) > last - .001, `x ${x.toFixed(2)}`); last = rise(x); } assert.ok(rise(1.5) > .055 && rise(1.0) < .012);
+  for (const x of [1.35, 1.4, 1.45]) for (let z = .36; z < .56; z += .02) assert.ok(deckY(x, z + .02) > deckY(x, z) - .0025, `vale em ${x} ${z}`);
 });
 test('barra do santantônio é um arco leve, mais alto no centro', () => {
   const car = new Car(); car.apply(DEFAULTS); car.updateMatrixWorld(true); const top = z => Math.max(...[-.4, -.45, -.5, -.55].flatMap(x => new Raycaster(new Vector3(x, 2, z), new Vector3(0, -1, 0)).intersectObject(car.slots.hoop.g, true).slice(0, 1).map(h => h.point.y)));
