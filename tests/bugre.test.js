@@ -2,7 +2,7 @@ import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Box3, Raycaster, Vector3 } from 'three';
-import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, LINK_BASE, PRESETS, TURNS, fromLink, sanitize, summary, toLink, wired } from '../js/catalog.js';
+import { CATALOG, CIRCUITS, DEFAULTS, FIELDS, LINK_BASE, PRESETS, TURNS, fromLink, sanitize, slug, summary, toLink, wired } from '../js/catalog.js';
 import { VIEWNAMES } from './views.js';
 import { Car } from '../js/car/index.js';
 import { ARCH, HEAD, NOSE, WHEEL, contour, deckY } from '../js/car/body.js';
@@ -392,6 +392,13 @@ test('link do projeto: guarda todas as escolhas, as luzes e o que está aberto, 
 test('link do projeto: endereços sem projeto ou adulterados não quebram nada', () => {
   for (const h of ['', '#', undefined, '#painel', '#v=2&paint=b3202a']) assert.equal(fromLink(h), null); const r = fromLink('#v=1&paint=<script>&wheel=nada&dropF=1e9&plate=%3Cb%3E&luz=x.farol&aberto=y&__proto__=1');
   assert.deepEqual(r.power, { farol: true }); assert.deepEqual(r.open, []); assert.equal(r.config.paint, LINK_BASE.paint); assert.equal(r.config.wheel, LINK_BASE.wheel); assert.equal(r.config.plate, 'B'); assert.deepEqual(r.config, sanitize(r.config));
+});
+test('link curto: o nome digitado vira endereço, e todo projeto passa na validação do servidor', () => {
+  for (const [a, b] of [['Bugre do Zé', 'bugre-do-ze'], ['  --Meu__Bugre!! 150 ', 'meu-bugre-150'], ['../../etc', 'etc'], ['ação', 'acao'], ['🚗', ''], [null, ''], ['a'.repeat(39) + ' b', 'a'.repeat(39)]]) assert.equal(slug(a), b);
+  const php = readFileSync(new URL('../projeto.php', import.meta.url), 'utf8'), rule = k => new RegExp(php.match(new RegExp(`const ${k} = '/(.*)/D';`))[1]), ok = rule('PROJETO'), name = rule('NOME');
+  const all = Object.fromEntries(FIELDS.map(f => [f.id, f.type === 'range' ? String(f.max) : f.type === 'text' ? 'AB 1-23' : f.options.at(-1).v])), full = toLink({ ...all, paint: '#123456' }, { power: Object.fromEntries([...CIRCUITS.flatMap(g => g.items.map(i => i[0])), 'noite'].map(k => [k, true]).concat([['pisca', TURNS.at(-1)[0]]])), open: ['lid', 'bonnet', 'bare'] });
+  for (const h of [full, toLink(DEFAULTS), '#v=1']) assert.match(h.slice(1), ok); assert.ok(full.length < 2000, String(full.length)); assert.ok(FIELDS.length + 2 < 60);
+  for (const h of ['v=2&a=b', 'v=1&paint=<x>', 'v=1\r\nX: y', 'v=1&paint=a#b', '']) assert.doesNotMatch(h, ok); for (const n of ['abc', 'bugre-do-ze', 'a'.repeat(40)]) assert.match(n, name); for (const n of ['ab', '-abc', 'abc-', 'a/b', 'a.b', 'A'.repeat(4), 'a'.repeat(41)]) assert.doesNotMatch(n, name);
 });
 test('links antigos abrem o mesmo carro: toda opção tem base congelada, e estes endereços não podem mudar de sentido', () => {
   for (const f of FIELDS) { assert.ok(f.id in LINK_BASE, `falta ${f.id} em LINK_BASE`); assert.equal(sanitize({ [f.id]: LINK_BASE[f.id] })[f.id], LINK_BASE[f.id], `a base de ${f.id} saiu do catálogo`); }
